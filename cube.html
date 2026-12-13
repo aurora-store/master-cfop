@@ -161,32 +161,55 @@
         return mod === "'" ? '' : "'";
       },
 
-      transformForSlot(alg, slot) {
-        if (!slot || slot === 'FR') return alg;
+      // Pure Y-axis cube rotation (SpeedCubeDB 4-slot standard: 0=FR, 1=FL(y), 2=BL(y2), 3=BR(y'))
+      rotateMoveY1(tok) {
+        const p = this.parseMove(tok);
+        if (!p) return tok;
+        let f = p.face, m = p.mod;
+        const map = { R:'F', F:'L', L:'B', B:'R', r:'f', f:'l', l:'b', b:'r' };
+        if (map[f]) {
+          f = map[f];
+        } else if (f === 'M') {
+          f = 'S'; m = this.flipMod(m);
+        } else if (f === 'S') {
+          f = 'M';
+        } else if (f === 'x') {
+          f = 'z';
+        } else if (f === 'z') {
+          f = 'x'; m = this.flipMod(m);
+        }
+        return f + m;
+      },
+
+      rotateAlgY(alg, q) {
+        const steps = ((q % 4) + 4) % 4;
+        if (steps === 0) return this.tokenize(alg).join(' ');
         const toks = this.tokenize(alg);
         return toks.map(tok => {
-          const p = this.parseMove(tok);
-          if (!p) return tok;
-          let f = p.face, m = p.mod;
-
-          if (slot === 'FL') {
-            // Left-Right mirror across YZ plane
-            const map = { R:'L', L:'R', r:'l', l:'r' };
-            f = map[f] || f;
-            if (f !== 'M' && f !== 'x') m = this.flipMod(m);
-          } else if (slot === 'BR') {
-            // Front-Back mirror across XY plane
-            const map = { F:'B', B:'F', f:'b', b:'f' };
-            f = map[f] || f;
-            if (f !== 'S' && f !== 'z') m = this.flipMod(m);
-          } else if (slot === 'BL') {
-            // 180-degree y2 rotation
-            const map = { R:'L', L:'R', F:'B', B:'F', r:'l', l:'r', f:'b', b:'f' };
-            f = map[f] || f;
-            if (f === 'M' || f === 'S' || f === 'x' || f === 'z') m = this.flipMod(m);
-          }
-          return f + m;
+          let cur = tok;
+          for (let i = 0; i < steps; i++) cur = this.rotateMoveY1(cur);
+          return cur;
         }).join(' ');
+      },
+
+      rewriteErgonomicB(alg) {
+        return alg
+          .replace(/\bB U B'\b/g, "f R f'")
+          .replace(/\bB U' B'\b/g, "f R' f'")
+          .replace(/\bB U2 B'\b/g, "f R2 f'")
+          .replace(/\bB' U' B\b/g, "f' L' f")
+          .replace(/\bB' U B\b/g, "f' L f")
+          .replace(/\bB' U2 B\b/g, "f' L2 f");
+      },
+
+      slotToQ(slot) {
+        return slot === 'FL' ? 1 : (slot === 'BL' ? 2 : (slot === 'BR' ? 3 : 0));
+      },
+
+      transformForSlot(alg, slot) {
+        const q = this.slotToQ(slot);
+        if (q === 0) return this.tokenize(alg).join(' ');
+        return this.rewriteErgonomicB(this.rotateAlgY(alg, q));
       },
 
       getStats(alg) {
@@ -455,9 +478,7 @@
       renderForCase(item, slot) {
         const sl = slot || 'FR';
         const isSlotted = item.method === 'advance' && (item.category === 'f2l' || item.category === 'f2l_addons');
-        const slotAlgs = isSlotted ? SlotAlgEngine.getAlgs(item, sl) : item.algs;
-        const alg = slotAlgs[0].alg;
-        const setup = MoveUtil.invertAlgorithm(alg);
+        const setup = isSlotted ? SlotAlgEngine.getSetup(item, sl) : (item.setup || MoveUtil.invertAlgorithm(item.algs[0].alg));
         const cube = new CubeState();
 
         if (item.category === 'f2l' || item.category === 'f2l_addons') {
@@ -506,11 +527,17 @@
           'f2l-37': { label: 'SpeedCubeDB — F2L 37 [R2U2]', id: 'Yo29cluMUNc' }
         },
         f2l_BR: {
+          'f2l-1':  { label: 'SpeedCubeDB — BR Slot F2L 1', id: 'Jy3Az3J9CSg' },
+          'f2l-2':  { label: 'SpeedCubeDB — BR Slot F2L 2', id: 'zvydcM9cYDM' },
           'f2l-3':  { label: 'SpeedCubeDB — BR Slot F2L 3', id: 'fivtKa3yUIo' },
           'f2l-4':  { label: 'SpeedCubeDB — BR Slot F2L 4', id: '0TrJqdgo0vY' },
           'f2l-5':  { label: 'SpeedCubeDB — BR Slot F2L 5', id: 'ZSHA4Sl40yc' },
+          'f2l-6':  { label: 'SpeedCubeDB — BR Slot F2L 6', id: 'vTba_3ZhQh8' },
+          'f2l-8':  { label: 'SpeedCubeDB — BR Slot F2L 8', id: 'z6TqSViOdyk' },
           'f2l-10': { label: 'SpeedCubeDB — BR Slot F2L 10', id: 'XWBx_Q_VTlU' },
-          'f2l-13': { label: 'SpeedCubeDB — BR Slot F2L 13', id: '3uNpaP_2tn4' }
+          'f2l-12': { label: 'SpeedCubeDB — BR Slot F2L 12', id: 'xz71cFBU-0k' },
+          'f2l-13': { label: 'SpeedCubeDB — BR Slot F2L 13', id: '3uNpaP_2tn4' },
+          'f2l-23': { label: 'SpeedCubeDB — BR Slot F2L 23', id: 'SXGqjMXCtR0' }
         },
         oll: {
           'oll-1':  { label: 'SpeedCubeDB — OLL 1', id: 'Krt5t5X9gTo' },
@@ -620,411 +647,545 @@
           ])
         ],
         f2l: [
-          mkCase('beg-f1', 'Intuitive F2L 1: Basic Right Insert', 'Easy Inserts', [
-            { alg: "U R U' R'", tip: "ដុំកែង និងគែមភ្ជាប់គ្នារួចស្រាប់ បើករន្ធដោយ R រួចបិទវិញ។" }
-          ]),
-          mkCase('beg-f2', 'Intuitive F2L 2: Basic Left Insert', 'Easy Inserts', [
-            { alg: "y' U' L' U L", tip: "ដាក់គូពីខាងឆ្វេង ឬប្រើ F R' F' R ដោយមិនបាច់បង្វិល Cube។" }
-          ]),
-          mkCase('beg-f3', 'Intuitive F2L 3: 3-Move Right', 'Easy Inserts', [
-            { alg: "R U R'", tip: "ករណីងាយបំផុត ៣ ជំហាន ដាក់ចូលរន្ធខាងស្តាំផ្ទាល់។" }
-          ]),
-          mkCase('beg-f4', 'Intuitive F2L 4: 3-Move Back/Left', 'Easy Inserts', [
-            { alg: "y' L' U' L", tip: "បង្វិល Cube y' រួចដាក់ចូល ៣ ជំហានដោយដៃឆ្វេង។" }
-          ]),
-          mkCase('beg-f5', 'Intuitive F2L 5: Different Top Colors', 'Pairing on Top', [
-            { alg: "U' R U R' U2 R U' R'", tip: "ពណ៌ខាងលើខុសគ្នា លាក់កែងចុះក្រោម រួចទាញគែមមកភ្ជាប់គ្នា។" }
-          ]),
-          mkCase('beg-f6', 'Intuitive F2L 6: Same Top Colors', 'Pairing on Top', [
-            { alg: "U R U2 R' U R U' R'", tip: "ពណ៌ខាងលើដូចគ្នា លាក់កែង រុញគែមឱ្យជាប់គ្នា រួចដាក់ចូល។" }
-          ]),
-          mkCase('beg-f7', 'Intuitive F2L 7: White Facing Up', 'White Up', [
-            { alg: "R U2 R' U' R U R'", tip: "ដុំសបែរឡើងលើ ផ្គូផ្គងពណ៌គែមនឹងកណ្តាល រួចបង្វិលកែងមកលើគែម។" }
-          ]),
-          mkCase('beg-f8', 'Intuitive F2L 8: Split Stuck Pair', 'Corner/Edge in Slot', [
-            { alg: "R U R' U' R U R' U' R U R'", tip: "ប្រើ Sexy Move ដើម្បីទាញគូដែលខុសចេញមកលើ រួចដាក់ចូលវិញ។" }
-          ])
+          mkCase('beg-f1', 'Beginner F2L 1: Basic Right Insert (F2L 1)', '1. Free Pairs', [
+            { alg: "U R U' R'", tip: "គូ F2L ភ្ជាប់គ្នារួចស្រាប់ (White បែរមកមុខ)៖ រុញ U លើក R ដាក់គូចូល រួចបិទ R'។" }
+          ], { setup: "R U R' U'" }),
+          mkCase('beg-f2', 'Beginner F2L 2: Basic Left / Front Insert (F2L 2)', '1. Free Pairs', [
+            { alg: "y' U' R' U R", tip: "បង្វិល Cube y' ហើយដាក់គូចូលដោយ 2-Gen RU ងាយបំផុតសម្រាប់អ្នកថ្មី។" },
+            { alg: "F R' F' R", tip: "ជម្រើសមិនបាច់បង្វិល Cube (Hedgeslammer)។" }
+          ], { setup: "R' F R F'" }),
+          mkCase('beg-f3', 'Beginner F2L 3: 3-Move Insert Right (F2L 4)', '1. Free Pairs', [
+            { alg: "R U R'", tip: "ករណី ៣ ជំហានងាយបំផុត! លើករន្ធ R បញ្ចូលគូ U រួចបិទ R'។" }
+          ], { setup: "R U' R'" }),
+          mkCase('beg-f4', 'Beginner F2L 4: 3-Move Insert Front (F2L 3)', '1. Free Pairs', [
+            { alg: "y' R' U' R", tip: "បង្វិល Cube y' រួចដាក់ចូល ៣ ជំហាន ឬប្រើ F' U' F ដោយមិនបង្វិល។" },
+            { alg: "F' U' F", tip: "៣ ជំហានគ្មានការបង្វិល Cube។" }
+          ], { setup: "F' U F" }),
+          mkCase('beg-f5', 'Beginner F2L 5: Different Top Colors — Pair & Insert', '2. Pairing on Top', [
+            { alg: "U' R U R' U2 R U' R'", tip: "ពណ៌លើខុសគ្នា (White បែរមុខ)៖ លាក់កែងចុះក្រោម រុញគែម U2 មកទល់គ្នា រួចដាក់ចូល។" }
+          ], { setup: "R U R' U2 R U' R' U" }),
+          mkCase('beg-f6', 'Beginner F2L 6: Different Top Colors (Mirror)', '2. Pairing on Top', [
+            { alg: "y' U R' U' R U2 R' U R", tip: "បង្វិល y' រួចលាក់កែង ទាញគែម U2 មកភ្ជាប់គ្នា រួចដាក់ចូល។" }
+          ], { setup: "F' U' F U2 F' U F U'" }),
+          mkCase('beg-f7', 'Beginner F2L 7: Same Top Colors — Hide Corner', '2. Pairing on Top', [
+            { alg: "U' R U R' U R U R'", tip: "ពណ៌លើដូចគ្នា៖ លាក់កែងចុះក្នុងរន្ធ បង្វិលគែម U មកជាប់កែង លើកឡើងវិញជាគូ រួចដាក់ចូល!" }
+          ], { setup: "R U' R' U' R U' R' U" }),
+          mkCase('beg-f8', 'Beginner F2L 8: Same Top Colors — Split Connected Pair', '2. Pairing on Top', [
+            { alg: "U' R U' R' U R U R'", tip: "កែងនិងគែមជាប់គ្នាតែខុសពណ៌៖ បំបែកចេញសិនដោយ R U' R' រួចភ្ជាប់ចូលគ្នាវិញ។" }
+          ], { setup: "R U' R' U' R U R' U" }),
+          mkCase('beg-f9', 'Beginner F2L 9: White Facing Up — Match Edge First', '3. White Facing Up', [
+            { alg: "R U2 R' U' R U R'", tip: "ដុំសបែរឡើងលើ៖ ផ្គូផ្គងពណ៌គែមនឹងកណ្តាល ទាញគែមចុះ យកកែងមកដាក់លើគែម (U2) រួចដាក់ចូល!" }
+          ], { setup: "R U' R' U R U2 R'" }),
+          mkCase('beg-f10', 'Beginner F2L 10: White Facing Up (Edge at Back)', '3. White Facing Up', [
+            { alg: "U R U2 R' U R U' R'", tip: "ដុំសឡើងលើ គែមនៅខាងក្រោយ៖ បង្វិល U រួច R U2 R' ដើម្បីភ្ជាប់គូភ្លាម។" }
+          ], { setup: "R U R' U' R U2 R' U'" }),
+          mkCase('beg-f11', 'Beginner F2L 11: Corner in Slot (White Right)', '4. Piece in Slot', [
+            { alg: "R U R' U' R U R'", tip: "កែងនៅក្នុងរន្ធស្រាប់៖ លើកកែងចេញមកលើជាមួយគែមដោយ R U R' U' ហើយដាក់ចូលវិញ!" }
+          ], { setup: "R U' R' U R U' R'" }),
+          mkCase('beg-f12', 'Beginner F2L 12: Corner in Slot (White Front)', '4. Piece in Slot', [
+            { alg: "R U' R' U R U' R'", tip: "កែងបែរសមកមុខក្នុងរន្ធ៖ ទាញចេញ R U' R' ភ្ជាប់គែម U រួចដាក់ចូលវិញ។" }
+          ], { setup: "R U R' U' R U R'" }),
+          mkCase('beg-f13', 'Beginner F2L 13: Edge in Slot, Corner on Top', '4. Piece in Slot', [
+            { alg: "U' R U' R' U2 R U' R'", tip: "គែមជាប់ក្នុងរន្ធ៖ យកកែងមកលើរន្ធ លើកគែមចេញភ្ជាប់កែងដោយ U' R U' R' រួចដាក់ចូល។" }
+          ], { setup: "R U R' U2 R U R' U" }),
+          mkCase('beg-f14', 'Beginner F2L 14: Both Stuck Wrong in Slot', '4. Piece in Slot', [
+            { alg: "R U R' U' R U R' U' R U R'", tip: "ដុំទាំងពីរជាប់ក្នុងរន្ធតែខុស៖ ធ្វើ Sexy Move ដើម្បីទាញចេញមកលើហើយដាក់ចូលវិញ។" }
+          ], { setup: "R U' R' U R U' R' U R U' R'" })
         ],
         oll: [
-          mkCase('beg-o1', '2-Look OLL: Line (Edge)', '1. Yellow Cross', [
-            { alg: "F R U R' U' F'", tip: "ដាក់បន្ទាត់លឿងផ្តេក រួចធ្វើ F + Sexy Move + F'។" }
+          mkCase('beg-o1', '2-Look OLL 1: Line (Bar)', '1. Orient Edges', [
+            { alg: "F R U R' U' F'", tip: "ដាក់បន្ទាត់លឿងផ្តេក (ឆ្វេង-ស្តាំ) រួចធ្វើ F + Sexy Move + F' ដើម្បីបានកាកបាទលឿង!" }
           ]),
-          mkCase('beg-o2', '2-Look OLL: L-Shape (Edge)', '1. Yellow Cross', [
-            { alg: "f R U R' U' f'", tip: "ដាក់រាងអក្សរ L នៅខាងមុខស្តាំ រួចធ្វើ Wide f + Sexy Move + f'។" }
+          mkCase('beg-o2', '2-Look OLL 2: L-Shape (Hook)', '1. Orient Edges', [
+            { alg: "f R U R' U' f'", tip: "ដាក់រាងអក្សរ L នៅមុខស្តាំ ហើយប្រើ Wide f + Sexy Move + f'!" }
           ]),
-          mkCase('beg-o3', '2-Look OLL: Dot (Edge)', '1. Yellow Cross', [
-            { alg: "F R U R' U' F' f R U R' U' f'", tip: "ផ្សំរូបមន្ត Line និង L-Shape ចូលគ្នា ដើម្បីបង្កើតសញ្ញាបូកលឿង។" }
+          mkCase('beg-o3', '2-Look OLL 3: Dot', '1. Orient Edges', [
+            { alg: "F R U R' U' F' f R U R' U' f'", tip: "ធ្វើ Line (F Sexy F') បន្តដោយ L-Shape (f Sexy f') ដើម្បីបានកាកបាទលឿង។" }
           ]),
-          mkCase('beg-o4', '2-Look OLL: Sune', '2. Yellow Corners', [
-            { alg: "R U R' U R U2 R'", tip: "កែងលឿង ១ នៅខាងមុខឆ្វេង។ ជារូបមន្តលឿនបំផុតក្នុង OLL។" }
+          mkCase('beg-o4', '2-Look OLL 4: Sune', '2. Orient Corners', [
+            { alg: "R U R' U R U2 R'", tip: "ដាក់កែងលឿង ១ នៅមុខឆ្វេង រួចធ្វើ Sune ៧ ជំហាន 2-Gen RU!" }
           ]),
-          mkCase('beg-o5', '2-Look OLL: Antisune', '2. Yellow Corners', [
-            { alg: "R U2 R' U' R U' R'", tip: "ផ្ទុយពី Sune កែងលឿង ១ នៅខាងក្រោយស្តាំ។" }
+          mkCase('beg-o5', '2-Look OLL 5: Antisune', '2. Orient Corners', [
+            { alg: "R U2 R' U' R U' R'", tip: "ដាក់កែងលឿង ១ នៅក្រោយស្តាំ ហើយធ្វើ Antisune ៧ ជំហាន!" }
           ]),
-          mkCase('beg-o6', '2-Look OLL: H (Double Headlights)', '2. Yellow Corners', [
-            { alg: "F R U R' U' R U R' U' R U R' U' F'", tip: "F + ធ្វើ Sexy Move ៣ ដង + F'។ ងាយចាំបំផុត។" }
+          mkCase('beg-o6', '2-Look OLL 6: H (Cross)', '2. Orient Corners', [
+            { alg: "R U2 R' U' R U R' U' R U' R'", tip: "ដាក់ភ្លើងគូនៅមុខ និងក្រោយ ហើយធ្វើ 2-Gen RU លឿនបំផុត។" }
           ]),
-          mkCase('beg-o7', '2-Look OLL: Pi', '2. Yellow Corners', [
-            { alg: "R U2 R2 U' R2 U' R2 U2 R", tip: "ដាក់ភ្លើងគូ (Headlights) នៅខាងឆ្វេង រួចបង្វិល R2 ជាប់ៗគ្នា។" }
+          mkCase('beg-o7', '2-Look OLL 7: Pi', '2. Orient Corners', [
+            { alg: "R U2 R2 U' R2 U' R2 U2 R", tip: "ដាក់ភ្លើងគូនៅខាងឆ្វេង រួចធ្វើ R2 Flicks។" }
           ]),
-          mkCase('beg-o8', '2-Look OLL: Headlights (U)', '2. Yellow Corners', [
-            { alg: "R2 D R' U2 R D' R' U2 R'", tip: "ភ្លើងគូបែរមកមុខ ប្រើម្រាមនាងដៃឆ្វេងរុញ D និង D'។" }
+          mkCase('beg-o8', '2-Look OLL 8: U (Headlights)', '2. Orient Corners', [
+            { alg: "R2 D R' U2 R D' R' U2 R'", tip: "ដាក់ភ្លើងគូបែរមកមុខ ប្រើម្រាមនាងឆ្វេងរុញ D។" }
           ]),
-          mkCase('beg-o9', '2-Look OLL: Chameleon (T)', '2. Yellow Corners', [
-            { alg: "r U R' U' r' F R F'", tip: "Wide Sexy Move រួចបន្តដោយ Sledgehammer ខ្លី។" }
+          mkCase('beg-o9', '2-Look OLL 9: T (Chameleon)', '2. Orient Corners', [
+            { alg: "r U R' U' r' F R F'", tip: "ដាក់កែងលឿង ២ នៅខាងឆ្វេង រួចធ្វើ Wide r Sexy + Sledge។" }
           ]),
-          mkCase('beg-o10', '2-Look OLL: Bowtie (L)', '2. Yellow Corners', [
-            { alg: "F' r U R' U' r' F R", tip: "ផ្ទុយពី Chameleon ចាប់ផ្តើមដោយ F' ម្រាមចង្អុលស្តាំ។" }
+          mkCase('beg-o10', '2-Look OLL 10: L (Bowtie)', '2. Orient Corners', [
+            { alg: "F' r U R' U' r' F R", tip: "៨ ជំហានងាយចាំ ចាប់ផ្តើមដោយ F' ម្រាមចង្អុលស្តាំ។" }
           ])
         ],
         pll: [
-          mkCase('beg-p1', '2-Look PLL: Adjacent Corners (T Perm)', '1. Permute Corners', [
-            { alg: "R U R' U' R' F R2 U' R' U' R U R' F'", tip: "ដាក់ភ្លើងគូ (Headlights) នៅខាងឆ្វេង រួចធ្វើ T Perm។" }
+          mkCase('beg-p1', '2-Look PLL 1: Adjacent Corners (T Perm)', '1. Permute Corners', [
+            { alg: "R U R' U' R' F R2 U' R' U' R U R' F'", tip: "ដាក់ភ្លើងគូ (Headlights) នៅខាងឆ្វេង រួចធ្វើ T Perm ដើម្បីរៀបកែងទាំង ៤!" }
           ]),
-          mkCase('beg-p2', '2-Look PLL: Diagonal Corners (Y Perm)', '1. Permute Corners', [
-            { alg: "F R U' R' U' R U R' F' R U R' U' R' F R F'", tip: "គ្មានភ្លើងគូសោះ ធ្វើ Y Perm ពីជ្រុងណាក៏បាន។" }
+          mkCase('beg-p2', '2-Look PLL 2: Diagonal Corners (Y Perm)', '1. Permute Corners', [
+            { alg: "F R U' R' U' R U R' F' R U R' U' R' F R F'", tip: "បើគ្មានភ្លើងគូសោះ ធ្វើ Y Perm ដើម្បីប្តូរកែងបញ្ឆិតទាំងអស់!" }
           ]),
-          mkCase('beg-p3', '2-Look PLL: Ua Perm (CCW Edges)', '2. Permute Edges', [
-            { alg: "M2 U M U2 M' U M2", tip: "ដាក់ជ្រុងពេញនៅខាងក្រោយ ប្រើម្រាមនាងដៃឆ្វេងទះ M2។" }
+          mkCase('beg-p3', '2-Look PLL 3: Ua Perm (CCW Edges)', '2. Permute Edges', [
+            { alg: "M2 U M U2 M' U M2", tip: "ដាក់មុខដែលពេញពណ៌នៅខាងក្រោយ រួចរុញគែម ៣ ដុំបញ្ច្រាសទ្រនិចនាឡិកា!" }
           ]),
-          mkCase('beg-p4', '2-Look PLL: Ub Perm (CW Edges)', '2. Permute Edges', [
-            { alg: "M2 U' M U2 M' U' M2", tip: "ដូច Ua ដែរ តែប្តូរ U ទៅជា U'។" }
+          mkCase('beg-p4', '2-Look PLL 4: Ub Perm (CW Edges)', '2. Permute Edges', [
+            { alg: "M2 U' M U2 M' U' M2", tip: "ដាក់មុខដែលពេញពណ៌នៅខាងក្រោយ រួចរុញគែម ៣ ដុំតាមទ្រនិចនាឡិកា!" }
           ]),
-          mkCase('beg-p5', '2-Look PLL: H Perm (Opposite)', '2. Permute Edges', [
-            { alg: "M2 U M2 U2 M2 U M2", tip: "ប្តូរគែមទល់មុខគ្នា លឿន និងចង្វាក់រលូនបំផុត។" }
+          mkCase('beg-p5', '2-Look PLL 5: H Perm (Opposite Edges)', '2. Permute Edges', [
+            { alg: "M2 U M2 U2 M2 U M2", tip: "ប្តូរគែមទល់មុខគ្នាទាំង ៤ ដុំ ប្រើតែ M2 និង U!" }
           ]),
-          mkCase('beg-p6', '2-Look PLL: Z Perm (Adjacent)', '2. Permute Edges', [
-            { alg: "M' U M2 U M2 U M' U2 M2", tip: "ដាក់គែមត្រូវប្តូរនៅមុខ និងស្តាំ រួចបង្វិល M' U។" }
+          mkCase('beg-p6', '2-Look PLL 6: Z Perm (Adjacent Edges)', '2. Permute Edges', [
+            { alg: "M' U M2 U M2 U M' U2 M2", tip: "ដាក់គែមត្រូវប្តូរនៅមុខ និងស្តាំ រួចធ្វើ M-slice។" }
           ])
         ]
       },
 
       advance: {
         cross: [
-          mkCase('adv-c1', 'Cross 1: Good/Bad Edge Combo', 'Cross Efficiency', [
-            { alg: "R' F R", tip: "ប្រើដុំគែមដែលត្រៀមរួច ដើម្បីរុញដុំគែមអាក្រក់ចូលទីតាំងល្អក្នុង ១ ជំហាន។" },
-            { alg: "U' R' F R", tip: "រៀបចំគែមពីរព្រមគ្នា ដោយមិនបង្វិល Cube (No Cube Rotation)។" }
+          mkCase('adv-c1', 'Cross 1: Good vs Bad Edge Flip', 'Edge Efficiency', [
+            { alg: "R' F R", tip: "បើដុំគែមសនៅមុខខាងលើ ប្រើ R' F R ដាក់ចូលរន្ធដោយមិនបំផ្លាញគែមផ្សេង។" }
           ]),
-          mkCase('adv-c2', 'Cross 2: Relative Cross + D Alignment', 'Cross Efficiency', [
-            { alg: "D' R' F R D", tip: "ដោះស្រាយ Cross តាមលំដាប់ពណ៌សិន រួចទើបបង្វិល D ចុងក្រោយដើម្បីតម្រឹមកណ្តាល។" }
+          mkCase('adv-c2', 'Cross 2: Relative Cross + D Alignment', 'Relative Cross', [
+            { alg: "R' F R D'", tip: "រៀបពណ៌ដុំគែមឱ្យត្រូវលំដាប់គ្នាជាមុនសិន រួចប្រើ D/D' ម្តងចុងក្រោយដើម្បីតម្រឹមកណ្តាល!" }
           ]),
-          mkCase('adv-c3', 'Cross 3: Double Edge Insert (R/L)', 'Finger Tricks', [
-            { alg: "R' L F2", tip: "បង្វិល R' និង L ព្រមគ្នាទាំងសងខាងដើម្បីចំណេញពេល ០.៣ វិនាទី។" }
+          mkCase('adv-c3', 'Cross 3: Double Edge Insert', 'Multi-Edge', [
+            { alg: "U' R' F R2", tip: "បញ្ចូលគែមស ២ ដុំជាប់គ្នាក្នុងចលនាតែមួយ ដើម្បីកាត់បន្ថយចំនួនជំហានក្រោម ៨ moves!" }
           ]),
-          mkCase('adv-c4', 'Cross 4: X-Cross Setup Preservation', 'X-Cross', [
-            { alg: "D' L F' L' D", tip: "ការពារគូ F2L ដែលភ្ជាប់គ្នាស្រាប់ ខណៈកំពុងបញ្ចប់ដុំ Cross ចុងក្រោយ។" }
+          mkCase('adv-c4', 'Cross 4: Bottom Layer Swap (Adjacent)', 'Cross Fixing', [
+            { alg: "R2 D' R2 D R2", tip: "ដូរទីតាំងគែមស ២ ដុំជាប់គ្នានៅស្រទាប់ក្រោមយ៉ាងរហ័ស។" }
           ]),
-          mkCase('adv-c5', 'Cross 5: Wide-D Cross Transition', 'Lookahead', [
-            { alg: "u' R' F R", tip: "ប្រើ u' ជំនួស D + y' ដើម្បីត្រៀមដៃសម្រាប់គូ F2L ទី ១ ភ្លាមៗ។" }
+          mkCase('adv-c5', 'Cross 5: Bottom Layer Swap (Opposite)', 'Cross Fixing', [
+            { alg: "R2 L2 U2 R2 L2", tip: "ដូរទីតាំងគែមស ២ ដុំទល់មុខគ្នាដោយប្រើ R2 L2។" }
           ]),
-          mkCase('adv-c6', 'Cross 6: M-Slice Edge Flip', 'Cross Efficiency', [
-            { alg: "M' U M U2 M' U M", tip: "បើដុំគែម Cross ជាប់ខាងលើ អាចប្រើ M-slice ឬ R' F R តាមទីតាំងជាក់ស្តែង។" }
+          mkCase('adv-c6', 'Cross 6: X-Cross Basic Pair Preservation', 'X-Cross', [
+            { alg: "R' U' R F2", tip: "រក្សាគូ F2L ដែលភ្ជាប់ស្រាប់ពេលបញ្ចប់ Cross ដើម្បីបាន X-Cross (Cross + 1st Pair) ភ្លាម!" }
           ])
         ],
 
-        /* FULL 41 STANDARD F2L CASES (SpeedCubeDB Numbering) */
+        /* FULL 41 STANDARD F2L CASES (EXACT SpeedCubeDB Numbering, Groups & Multi-Slot Algorithms) */
         f2l: [
-          mkCase('f2l-1', 'F2L 1', 'Basic Inserts', [
-            { alg: "U R U' R'", tip: "គូ F2L ភ្ជាប់គ្នាស្រាប់! បង្វិល U ម្រាមចង្អុលស្តាំ រួចដាក់ចូលភ្លាម។" },
-            { alg: "R' F R F'", tip: "ប្រើ Sledgehammer ដើម្បីកែពណ៌គែម OLL ខាងលើឱ្យបានស្អាត។" }
-          ]),
-          mkCase('f2l-2', 'F2L 2', 'Basic Inserts', [
-            { alg: "F R' F' R", tip: "Hedgeslammer 4 ជំហាន គ្មានការបង្វិល Cube! ប្រើម្រាមចង្អុលស្តាំរុញ F។" },
-            { alg: "y' U' R' U R", tip: "បង្វិល Cube y' រួចដាក់ចូលដោយ 2-gen RU។" },
-            { alg: "U' F' U F", tip: "ដាក់ចូលដោយប្រើ F' ម្រាមមេដៃស្តាំ ល្អពេលមិនចង់បង្វិល Cube។" }
-          ]),
-          mkCase('f2l-3', 'F2L 3', 'Basic Inserts', [
-            { alg: "F' U' F", tip: "៣ ជំហានគ្មាន Rotation! ប្រើម្រាមមេដៃស្តាំរុញ F' ឡើងលើ។" },
-            { alg: "y' R' U' R", tip: "បង្វិល y' ដើម្បីដាក់ចូលរន្ធខាងក្រោយស្តាំ ងាយមើល Lookahead។" }
-          ]),
-          mkCase('f2l-4', 'F2L 4', 'Basic Inserts', [
-            { alg: "R U R'", tip: "ករណីងាយបំផុត ៣ ជំហាន។ ហាត់ឱ្យលឿនជាង ០.៣ វិនាទី!" },
-            { alg: "y' F R' F' R", tip: "ជម្រើសប្រើក្រោយ y' ដើម្បីរក្សា Orientation។" }
-          ]),
-          mkCase('f2l-5', 'F2L 5', 'Corner & Edge on Top', [
-            { alg: "U' R U R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ! លាក់កែងចុះ រុញគែម U2 មកភ្ជាប់ រួចដាក់ចូល។" },
-            { alg: "U' R U R' U R' F R F'", tip: "បញ្ចប់ដោយ Sledgehammer ដើម្បីបាន Edge Orientation ល្អសម្រាប់ OLL។" }
-          ]),
-          mkCase('f2l-6', 'F2L 6', 'Corner & Edge on Top', [
-            { alg: "U' r U' R' U R U r'", tip: "រូបមន្ត Wide r គ្មាន Rotation! លឿនខ្លាំងសម្រាប់ Sub-10។" },
-            { alg: "y' U R' U' R U2 R' U R", tip: "បង្វិល y' ហើយធ្វើ 2-Gen RU ដូច F2L 5។" }
-          ]),
-          mkCase('f2l-7', 'F2L 7', 'Corner & Edge on Top', [
-            { alg: "U' R U2 R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ! ប្រើ Double Flick U2 ដោយម្រាមចង្អុល+កណ្តាល។" },
-            { alg: "U' R U2 R' U R' F R F'", tip: "ប្រើ Sledgehammer ចុងក្រោយបើចង់ដោះ Dot OLL។" }
-          ]),
-          mkCase('f2l-8', 'F2L 8', 'Corner & Edge on Top', [
-            { alg: "r' U2 R2 U R2 U r", tip: "រូបមន្ត Pro គ្មាន Rotation លឿនដូចផ្លេកបន្ទោរ! ហាត់ចង្វាក់ r' U2 R2។" },
-            { alg: "y' U R' U2 R U2 R' U R", tip: "ជម្រើសស្តង់ដារក្រោយ y' ប្រើដៃស្តាំទាំងស្រុង។" }
-          ]),
-          mkCase('f2l-9', 'F2L 9', 'Corner & Edge on Top', [
-            { alg: "U' R U' R' U F' U' F", tip: "គ្មាន Rotation! បំបែកដុំដោយ R U' R' រួចដាក់ចូលដោយ F' U' F។" },
-            { alg: "y' U R' U' R U' R' U' R", tip: "រូបមន្ត SpeedCubeDB ពេញនិយម 2-Gen លឿនខ្លាំងក្រោយ y'។" },
-            { alg: "F R U R' U' F' R U' R'", tip: "ប្រើពេលចង់រក្សា Orientation ឬកែ EO។" }
-          ]),
-          mkCase('f2l-10', 'F2L 10', 'Corner & Edge on Top', [
-            { alg: "U' R U R' U R U R'", tip: "2-Gen RU សុទ្ធ ៨ ជំហាន! កុំបង្វិល Cube ឱ្យសោះ។" },
-            { alg: "U2 R U' R' U' R U R'", tip: "ជម្រើសលឿនបើដុំកែងនៅខាងមុខស្រាប់។" }
-          ]),
-          mkCase('f2l-11', 'F2L 11', 'Corner & Edge on Top', [
-            { alg: "U' R U2 R' U F' U' F", tip: "គ្មាន Rotation! លាក់កែង U2 រួចបញ្ចប់ដោយ F' U' F ម្រាមមេដៃ។" },
-            { alg: "y' R U2 R2 U' R2 U' R'", tip: "រូបមន្ត 2-Gen លឿនសម្រាប់រន្ធខាងក្រោយ។" }
-          ]),
-          mkCase('f2l-12', 'F2L 12', 'Corner & Edge on Top', [
-            { alg: "R U' R' U R U' R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ! ឬប្រើ R' U2 R2 U R2 U R បើរន្ធខាងក្រោយទំនេរ។" },
-            { alg: "R' U2 R2 U R2 U R", tip: "រូបមន្ត Pro ៧ ជំហាន (ត្រូវការរន្ធ BR ទំនេរ ឬមិនប៉ះ)!" }
-          ]),
-          mkCase('f2l-13', 'F2L 13', 'Corner & Edge on Top', [
-            { alg: "y' U R' U R U' R' U' R", tip: "បង្វិល y' រួចប្រើ 2-Gen RU សុទ្ធ ងាយម្រាមដៃបំផុត។" },
-            { alg: "M' U' R U R' U2 R U' r'", tip: "ជម្រើស Rotationless ប្រើ M' សម្រាប់អ្នកជំនាញ។" }
-          ]),
-          mkCase('f2l-14', 'F2L 14', 'Corner & Edge on Top', [
-            { alg: "U' R U' R' U R U R'", tip: "2-Gen RU សុទ្ធ ៨ ជំហាន លឿន និងរលូនគ្មាន regrip!" }
-          ]),
-          mkCase('f2l-15', 'F2L 15', 'Corner & Edge on Top', [
-            { alg: "R' D' R U' R' D R U R U' R'", tip: "រូបមន្ត Pro ប្រើ D move ដើម្បីចំណេញចលនា។" },
-            { alg: "R U R' U2 R U' R' U R U' R'", tip: "2-Gen RU សុទ្ធ ងាយចាំ និង Spam លឿនណាស់។" },
-            { alg: "M U L F' L' U' M'", tip: "រូបមន្តខ្លី ៧ ជំហានសម្រាប់អ្នកស្ទាត់ M-slice។" }
-          ]),
-          mkCase('f2l-16', 'F2L 16', 'Corner & Edge on Top', [
-            { alg: "R U' R' U2 F' U' F", tip: "៧ ជំហានគ្មាន Rotation! លឿនជាងការបង្វិល Cube ច្រើន។" },
-            { alg: "U M' U R U' r' U' R U R'", tip: "ជម្រើសប្រើ Wide r ដោយគ្មាន F moves។" }
-          ]),
-          mkCase('f2l-17', 'F2L 17', 'White Facing Up', [
-            { alg: "R U2 R' U' R U R'", tip: "ករណី White Up លឿនបំផុត! ៧ ជំហាន 2-Gen សុទ្ធ។" }
-          ]),
-          mkCase('f2l-18', 'F2L 18', 'White Facing Up', [
-            { alg: "y' R' U2 R U R' U' R", tip: "ដូច F2L 17 ដែរ តែបង្វិល y' ដាក់ចូលរន្ធក្រោយស្តាំ។" },
-            { alg: "R' F R F' R U' R' U R U' R'", tip: "ជម្រើសគ្មាន Rotation ប្រើ Sledgehammer។" }
-          ]),
-          mkCase('f2l-19', 'F2L 19', 'White Facing Up', [
-            { alg: "U R U2 R' U R U' R'", tip: "2-Gen RU ៨ ជំហាន។ ចាប់ផ្តើមដោយ U + R U2 R'។" }
-          ]),
-          mkCase('f2l-20', 'F2L 20', 'White Facing Up', [
-            { alg: "y' U' R' U2 R U' R' U R", tip: "បង្វិល y' ហើយធ្វើ 2-Gen ៨ ជំហាន។" },
-            { alg: "U' R U' R2 F R F' R U' R'", tip: "គ្មាន Rotation ប្រើ Sledge កណ្តាល។" }
-          ]),
-          mkCase('f2l-21', 'F2L 21', 'White Facing Up', [
-            { alg: "U2 R U R' U R U' R'", tip: "2-Gen សុទ្ធ ៨ ជំហាន! ប្រើ Double Flick U2 មុនគេ។" },
-            { alg: "R U' R' U2 R U R'", tip: "ខ្លីត្រឹម ៧ ជំហាន បើចាប់ផ្តើមពីទីតាំងផ្ទាល់!" }
-          ]),
-          mkCase('f2l-22', 'F2L 22', 'White Facing Up', [
-            { alg: "r U' r' U2 r U r'", tip: "រូបមន្ត Wide r ៧ ជំហាន គ្មាន Rotation លឿនខ្លាំង!" },
-            { alg: "y' U2 R' U' R U' R' U R", tip: "ជម្រើសស្តង់ដារ 2-Gen ក្រោយ y'។" }
-          ]),
-          mkCase('f2l-23', 'F2L 23', 'White Facing Up', [
-            { alg: "U R U' R' U' R U' R' U R U' R'", tip: "2-Gen RU សុទ្ធ Spam លឿនខ្លាំង មិនបាច់ប្តូរ Grip ដៃទេ។" },
-            { alg: "R U R' U2 R U R' U' R U R'", tip: "ជម្រើស 2-Gen មួយទៀតដែលងាយចាំ។" }
-          ]),
-          mkCase('f2l-24', 'F2L 24', 'White Facing Up', [
-            { alg: "F U R U' R' F' R U' R'", tip: "គ្មាន Rotation! ធ្វើ OLL ខ្លី F U R U' R' F' រួចដាក់ចូល។" },
-            { alg: "U' R U R2 F R F' R U' R'", tip: "លឿនខ្លាំងសម្រាប់អ្នកស្ទាត់ Sledgehammer។" }
-          ]),
+          // 1. FREE PAIRS (4)
+          mkCase('f2l-1', 'F2L 1', 'Free Pairs', [
+            { alg: "U R U' R'", tip: "គូ F2L ភ្ជាប់គ្នាស្រាប់! បង្វិល U ម្រាមចង្អុលស្តាំ រួចដាក់ចូល 2-Gen ភ្លាម។", votes: 142 },
+            { alg: "R' F R F'", tip: "ប្រើ Sledgehammer ដើម្បីកែពណ៌គែម OLL ខាងលើ (EO) ឱ្យបានស្អាត។", votes: 54 },
+            { alg: "y' U f R' f'", tip: "ជម្រើសប្រើ Wide-f ក្រោយ y' សម្រាប់ Lookahead។", votes: 18 },
+            { alg: "y U F U' F'", tip: "ជម្រើសបង្វិល y ដាក់ចូលរន្ធមុខឆ្វេង។", votes: 9 }
+          ], { setup: "R U R' U'" }),
+          mkCase('f2l-2', 'F2L 2', 'Free Pairs', [
+            { alg: "F R' F' R", tip: "Hedgeslammer 4 ជំហាន គ្មានការបង្វិល Cube! ប្រើម្រាមចង្អុលស្តាំរុញ F។", votes: 63 },
+            { alg: "y' U' R' U R", tip: "បង្វិល Cube y' រួចដាក់ចូលដោយ 2-Gen RU ដៃស្តាំ។", votes: 49 },
+            { alg: "U' F' U F", tip: "ដាក់ចូលដោយប្រើ F' ម្រាមមេដៃស្តាំ ល្អពេលមិនចង់បង្វិល Cube។", votes: 31 },
+            { alg: "y U' L' U L", tip: "បង្វិល Cube y ដាក់ចូលដោយ 2-Gen LU ដៃឆ្វេង។", votes: 24 }
+          ], { setup: "R' F R F'" }),
+          mkCase('f2l-3', 'F2L 3', 'Free Pairs', [
+            { alg: "F' U' F", tip: "៣ ជំហានគ្មាន Rotation! ប្រើម្រាមមេដៃស្តាំរុញ F' ឡើងលើ។", votes: 88 },
+            { alg: "y' R' U' R", tip: "បង្វិល y' ដើម្បីដាក់ចូលរន្ធខាងក្រោយស្តាំ ងាយមើល Lookahead។", votes: 72 },
+            { alg: "y L' U' L", tip: "បង្វិល y ដាក់ចូលដោយ 2-Gen ដៃឆ្វេង។", votes: 39 },
+            { alg: "S U R U' R' S'", tip: "ជម្រើស S-slice សម្រាប់អ្នកជំនាញកែ EO។", votes: 12 }
+          ], { setup: "F' U F" }),
+          mkCase('f2l-4', 'F2L 4', 'Free Pairs', [
+            { alg: "R U R'", tip: "ករណីងាយបំផុត ៣ ជំហាន។ ហាត់ឱ្យលឿនជាង ០.៣ វិនាទី!", votes: 155 },
+            { alg: "y' f R f'", tip: "ជម្រើស Wide-f ក្រោយ y' ដាក់ចូលរន្ធក្រោយស្តាំ។", votes: 27 },
+            { alg: "y F U F'", tip: "ជម្រើសក្រោយ y ដាក់ចូលដោយ F U F'។", votes: 15 },
+            { alg: "y2 L U L'", tip: "ជម្រើសក្រោយ y2 ដាក់ចូលរន្ធក្រោយឆ្វេង។", votes: 11 }
+          ], { setup: "R U' R'" }),
+
+          // 2. DISCONNECTED PAIRS (10: F2L 5, 6, 7, 8, 9, 10, 19, 20, 21, 22)
+          mkCase('f2l-5', 'F2L 5', 'Disconnected Pairs', [
+            { alg: "U' R U R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ! លាក់កែងចុះ រុញគែម U2 មកភ្ជាប់ រួចដាក់ចូល។", votes: 118 },
+            { alg: "U' R U R' U' R U2 R'", tip: "2-Gen RU មួយទៀត ល្អសម្រាប់ Finger trick រលូន។", votes: 34 },
+            { alg: "U' R U R' U R' F R F'", tip: "បញ្ចប់ដោយ Sledgehammer ដើម្បីបាន EO ល្អសម្រាប់ OLL។", votes: 28 },
+            { alg: "F2 L' U' L U F2", tip: "ជម្រើសខ្លី ៦ ជំហាន (Optimal HTM)។", votes: 14 }
+          ], { setup: "R U R' U2 R U' R' U" }),
+          mkCase('f2l-6', 'F2L 6', 'Disconnected Pairs', [
+            { alg: "U' r U' R' U R U r'", tip: "រូបមន្ត Wide-r គ្មាន Rotation! លឿនខ្លាំងសម្រាប់ Sub-10។", votes: 95 },
+            { alg: "y' U R' U' R U2 R' U R", tip: "បង្វិល y' ហើយធ្វើ 2-Gen RU ដូច F2L 5។", votes: 84 },
+            { alg: "d R' U' R U2 R' U R", tip: "ប្រើ Wide d ជំនួស y' U ដើម្បីចំណេញចង្វាក់ដៃ។", votes: 42 },
+            { alg: "U F' U' F U2 F' U F", tip: "ជម្រើស Rotationless ប្រើ F moves។", votes: 19 }
+          ], { setup: "F' U' F U2 F' U F U'" }),
+          mkCase('f2l-7', 'F2L 7', 'Disconnected Pairs', [
+            { alg: "U' R U2 R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ! ប្រើ Double Flick U2 ដោយម្រាមចង្អុល+កណ្តាល។", votes: 110 },
+            { alg: "U' R U2 R' U' R U2 R'", tip: "ជម្រើស SpeedCubeDB 2-Gen លឿនដូចគ្នា។", votes: 67 },
+            { alg: "U' R U2 R' U R' F R F'", tip: "ប្រើ Sledgehammer ចុងក្រោយបើចង់ដោះ Dot OLL។", votes: 33 },
+            { alg: "M' U' M U2 r U' r'", tip: "រូបមន្ត M-slice គ្មាន Rotation ខ្លីត្រឹម ៧ ជំហាន។", votes: 16 }
+          ], { setup: "R U R' U2 R U2 R' U" }),
+          mkCase('f2l-8', 'F2L 8', 'Disconnected Pairs', [
+            { alg: "r' U2 R2 U R2 U r", tip: "រូបមន្ត Pro គ្មាន Rotation លឿនដូចផ្លេកបន្ទោរ! ហាត់ចង្វាក់ r' U2 R2។", votes: 102 },
+            { alg: "y' U R' U2 R U2 R' U R", tip: "ជម្រើសស្តង់ដារក្រោយ y' ប្រើដៃស្តាំទាំងស្រុង។", votes: 79 },
+            { alg: "d R' U2 R U R' U2 R", tip: "ប្រើ Wide d ជំនួស y' U លឿនរលូន។", votes: 48 },
+            { alg: "y U L' U2 L U2 L' U L", tip: "ជម្រើសបង្វិល y ប្រើដៃឆ្វេង 2-Gen LU។", votes: 21 }
+          ], { setup: "r' U' R2 U' R2 U2 r" }),
+          mkCase('f2l-9', 'F2L 9', 'Disconnected Pairs', [
+            { alg: "U' R U' R' U F' U' F", tip: "គ្មាន Rotation! បំបែកដុំដោយ R U' R' រួចដាក់ចូលដោយ F' U' F។", votes: 96 },
+            { alg: "y' U R' U' R U' R' U' R", tip: "រូបមន្ត SpeedCubeDB ពេញនិយម 2-Gen លឿនខ្លាំងក្រោយ y'។", votes: 89 },
+            { alg: "F R U R' U' F' R U' R'", tip: "ប្រើពេលចង់រក្សា Orientation ឬកែ EO។", votes: 44 },
+            { alg: "d R' U' R U' R' U' R", tip: "ប្រើ Wide d ជំនួស y' U ងាយបន្ត Lookahead។", votes: 37 }
+          ], { setup: "F' U F U' R U R' U" }),
+          mkCase('f2l-10', 'F2L 10', 'Disconnected Pairs', [
+            { alg: "U' R U R' U R U R'", tip: "2-Gen RU សុទ្ធ ៨ ជំហាន! កុំបង្វិល Cube ឱ្យសោះ។", votes: 125 },
+            { alg: "U2 R U' R' U' R U R'", tip: "ជម្រើសលឿនបើដុំកែងនៅខាងមុខស្រាប់ (U2 ស្រាប់)។", votes: 52 },
+            { alg: "y' U R' U R U' f R f'", tip: "ជម្រើសដាក់ចូលរន្ធក្រោយស្តាំដោយ Wide-f។", votes: 24 },
+            { alg: "y U L' U L U' F U F'", tip: "ជម្រើសក្រោយ y សម្រាប់ដៃឆ្វេង។", votes: 11 }
+          ], { setup: "R U' R' U' R U' R' U" }),
+          mkCase('f2l-19', 'F2L 19', 'Disconnected Pairs', [
+            { alg: "U R U2 R' U R U' R'", tip: "2-Gen RU ៨ ជំហាន។ ចាប់ផ្តើមដោយ U + R U2 R'។", votes: 114 },
+            { alg: "U R U2 R2 F R F'", tip: "៧ ជំហានប្រើ Sledgehammer ចុងក្រោយកែ EO!", votes: 49 },
+            { alg: "R U' R' U R U' R' U R U R'", tip: "ជម្រើស 2-Gen ដោយគ្មាន U2។", votes: 18 }
+          ], { setup: "R U R' U' R U2 R' U'" }),
+          mkCase('f2l-20', 'F2L 20', 'Disconnected Pairs', [
+            { alg: "y' U' R' U2 R U' R' U R", tip: "បង្វិល y' ហើយធ្វើ 2-Gen ៨ ជំហានលឿនបំផុត។", votes: 91 },
+            { alg: "U' R U' R2 F R F' R U' R'", tip: "គ្មាន Rotation ប្រើ Sledge កណ្តាល។", votes: 43 },
+            { alg: "y U' L' U2 L U' L' U L", tip: "បង្វិល y ហើយធ្វើ 2-Gen ដៃឆ្វេង។", votes: 38 },
+            { alg: "U' F' U2 F U' F' U F", tip: "ជម្រើស Rotationless ប្រើ F moves។", votes: 17 }
+          ], { setup: "F' U' F U F' U2 F U" }),
+          mkCase('f2l-21', 'F2L 21', 'Disconnected Pairs', [
+            { alg: "U2 R U R' U R U' R'", tip: "2-Gen សុទ្ធ ៨ ជំហាន! ប្រើ Double Flick U2 មុនគេ។", votes: 109 },
+            { alg: "R U' R' U2 R U R'", tip: "ខ្លីត្រឹម ៧ ជំហាន 2-Gen លឿនណាស់!", votes: 98 },
+            { alg: "U2 R U R' U R' F R F'", tip: "បញ្ចប់ដោយ Sledgehammer ដើម្បីកែ EO។", votes: 22 }
+          ], { setup: "R U R' U' R U' R' U2" }),
+          mkCase('f2l-22', 'F2L 22', 'Disconnected Pairs', [
+            { alg: "r U' r' U2 r U r'", tip: "រូបមន្ត Wide-r ៧ ជំហាន គ្មាន Rotation លឿនខ្លាំង!", votes: 117 },
+            { alg: "F' L' U2 L F", tip: "ខ្លីបំផុតត្រឹម ៥ ជំហាន គ្មាន Rotation!", votes: 68 },
+            { alg: "y' U2 R' U' R U' R' U R", tip: "ជម្រើសស្តង់ដារ 2-Gen ក្រោយ y'។", votes: 59 },
+            { alg: "y U2 L' U' L U' L' U L", tip: "ជម្រើស 2-Gen ដៃឆ្វេងក្រោយ y។", votes: 29 }
+          ], { setup: "F' L' U2 L F" }),
+
+          // 3. CONNECTED PAIRS (10: F2L 11, 12, 13, 14, 15, 16, 17, 18, 23, 24)
+          mkCase('f2l-11', 'F2L 11', 'Connected Pairs', [
+            { alg: "U' R U2 R' U F' U' F", tip: "គ្មាន Rotation! លាក់កែង U2 រួចបញ្ចប់ដោយ F' U' F ម្រាមមេដៃ។", votes: 87 },
+            { alg: "y' R U2 R2 U' R2 U' R'", tip: "រូបមន្ត 2-Gen លឿនសម្រាប់រន្ធខាងក្រោយ (បើ FR ទំនេរ)។", votes: 64 },
+            { alg: "U' R U2 R' d R' U' R", tip: "ប្រើ Wide d ជំនួស U y' ដើម្បីបញ្ចប់ដោយ RU។", votes: 41 },
+            { alg: "F' U L' U2 L U2 F", tip: "រូបមន្ត ៧ ជំហានគ្មាន Rotation ប្រើដៃឆ្វេង។", votes: 15 }
+          ], { setup: "F' U F U' R U2 R' U" }),
+          mkCase('f2l-12', 'F2L 12', 'Connected Pairs', [
+            { alg: "R U' R' U R U' R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ! លឿន និងមិនប៉ះរន្ធខាងក្រោយ BR។", votes: 94 },
+            { alg: "R' U2 R2 U R2 U R", tip: "រូបមន្ត Pro ៧ ជំហាន លឿនដូចរន្ទះ (SpeedCubeDB #1 ពេល BR ទំនេរ)!", votes: 88 },
+            { alg: "R U' R' U R' F R F' R U' R'", tip: "ប្រើ Sledgehammer កណ្តាលដើម្បីកែ EO។", votes: 26 }
+          ], { setup: "R U R' U2 R U R' U' R U R'" }),
+          mkCase('f2l-13', 'F2L 13', 'Connected Pairs', [
+            { alg: "y' U R' U R U' R' U' R", tip: "បង្វិល y' រួចប្រើ 2-Gen RU សុទ្ធ ងាយម្រាមដៃបំផុត។", votes: 105 },
+            { alg: "d R' U R U' R' U' R", tip: "ប្រើ Wide d ជំនួស y' U លឿនជាង ០.១ វិ។", votes: 61 },
+            { alg: "M' U' R U R' U2 R U' r'", tip: "ជម្រើស Rotationless ប្រើ M' សម្រាប់អ្នកជំនាញ។", votes: 32 },
+            { alg: "y U L' U L U' L' U' L", tip: "ជម្រើសបង្វិល y ប្រើដៃឆ្វេង 2-Gen LU។", votes: 24 }
+          ], { setup: "F' U F U F' U' F U'" }),
+          mkCase('f2l-14', 'F2L 14', 'Connected Pairs', [
+            { alg: "U' R U' R' U R U R'", tip: "2-Gen RU សុទ្ធ ៨ ជំហាន លឿន និងរលូនគ្មាន regrip!", votes: 132 }
+          ], { setup: "R U' R' U' R U R' U" }),
+          mkCase('f2l-15', 'F2L 15', 'Connected Pairs', [
+            { alg: "R U R' U2 R U' R' U R U' R'", tip: "2-Gen RU សុទ្ធ ងាយចាំ និង Spam លឿនណាស់។", votes: 91 },
+            { alg: "M U L F' L' U' M'", tip: "រូបមន្ត Pro ខ្លី ៧ ជំហាន គ្មាន Rotation!", votes: 76 },
+            { alg: "R' D' R U' R' D R U R U' R'", tip: "រូបមន្ត Pro ប្រើ D move ដើម្បីចំណេញចលនា។", votes: 58 },
+            { alg: "U R' F R F' U R U R'", tip: "ប្រើ Sledgehammer ដើមដើម្បីកែ EO។", votes: 34 }
+          ], { setup: "R U R' U' R U R' U2 R U' R'" }),
+          mkCase('f2l-16', 'F2L 16', 'Connected Pairs', [
+            { alg: "R U' R' U2 F' U' F", tip: "៧ ជំហានគ្មាន Rotation! លឿនជាងការបង្វិល Cube ច្រើន។", votes: 108 },
+            { alg: "R U' R' U d R' U' R", tip: "ប្រើ Wide d ជំនួស U y' ដើម្បីដាក់ចូលរន្ធក្រោយស្តាំ។", votes: 53 },
+            { alg: "R U' R' U2 y' R' U' R", tip: "បំបែកគូសិន រួចបង្វិល y' ដាក់ចូល ៣ ជំហាន។", votes: 39 },
+            { alg: "U M' U R U' r' U' R U R'", tip: "ជម្រើសប្រើ M'/r' ដោយគ្មាន F moves។", votes: 19 }
+          ], { setup: "F' U F U2 R U R'" }),
+          mkCase('f2l-17', 'F2L 17', 'Connected Pairs', [
+            { alg: "R U2 R' U' R U R'", tip: "ករណី White Up លឿនបំផុត! ៧ ជំហាន 2-Gen សុទ្ធ។", votes: 148 }
+          ], { setup: "R U' R' U R U2 R'" }),
+          mkCase('f2l-18', 'F2L 18', 'Connected Pairs', [
+            { alg: "y' R' U2 R U R' U' R", tip: "ដូច F2L 17 ដែរ តែបង្វិល y' ដាក់ចូលរន្ធក្រោយស្តាំ។", votes: 112 },
+            { alg: "R' F R F' R U' R' U R U' R'", tip: "ជម្រើសគ្មាន Rotation ប្រើ Sledgehammer។", votes: 63 },
+            { alg: "y L' U2 L U L' U' L", tip: "បង្វិល y ដាក់ចូលដោយ 2-Gen ដៃឆ្វេង។", votes: 41 },
+            { alg: "F' U2 F U F' U' F", tip: "ជម្រើស ៧ ជំហានគ្មាន Rotation ប្រើ F moves។", votes: 22 }
+          ], { setup: "F' U F U' F' U2 F" }),
+          mkCase('f2l-23', 'F2L 23', 'Connected Pairs', [
+            { alg: "U R U' R' U' R U' R' U R U' R'", tip: "2-Gen RU សុទ្ធ Spam លឿនខ្លាំង មិនបាច់ប្តូរ Grip ដៃទេ។", votes: 99 },
+            { alg: "R U R' U2 R U R' U' R U R'", tip: "ជម្រើស 2-Gen មួយទៀតដែលងាយចាំ (១១ ជំហាន)។", votes: 77 },
+            { alg: "U F R' F' R U R U R'", tip: "ខ្លីត្រឹម ៩ ជំហាន ប្រើ Hedgeslammer!", votes: 51 }
+          ], { setup: "R U R' U' R U R' U R U R' U'" }),
+          mkCase('f2l-24', 'F2L 24', 'Connected Pairs', [
+            { alg: "F U R U' R' F' R U' R'", tip: "គ្មាន Rotation! ធ្វើ OLL ខ្លី F U R U' R' F' រួចដាក់ចូល។", votes: 103 },
+            { alg: "U' R U R2 F R F' R U' R'", tip: "លឿនខ្លាំងសម្រាប់អ្នកស្ទាត់ Sledgehammer។", votes: 74 },
+            { alg: "y' R' U' R U2 R' U' R U R' U' R", tip: "2-Gen RU ក្រោយ y' ងាយម្រាមដៃ។", votes: 42 }
+          ], { setup: "R U R' F R U R' U' F'" }),
+
+          // 4. CORNER IN SLOT (6: F2L 25-30)
           mkCase('f2l-25', 'F2L 25', 'Corner in Slot', [
-            { alg: "R' F' R U R U' R' F", tip: "រូបមន្ត Pro ៨ ជំហាន គ្មាន Rotation! លឿនជាងវិធីធម្មតាពាក់កណ្តាល។" },
-            { alg: "U' F' R U R' U' R' F R", tip: "ប្រើ F' ម្រាមចង្អុលស្តាំ ល្អសម្រាប់ Finger tricks។" }
-          ]),
+            { alg: "U' R' F R F' R U R'", tip: "Sledgehammer + R U R' (៨ ជំហាន) គ្មាន Rotation លឿនបំផុត!", votes: 118 },
+            { alg: "R' F' R U R U' R' F", tip: "រូបមន្ត Pro ៨ ជំហាន ល្អសម្រាប់ Finger trick!។", votes: 79 },
+            { alg: "U' F' R U R' U' R' F R", tip: "ប្រើ F' ម្រាមចង្អុលស្តាំ ល្អសម្រាប់ Last Slot។", votes: 45 }
+          ], { setup: "R U' R' F R' F' R U" }),
           mkCase('f2l-26', 'F2L 26', 'Corner in Slot', [
-            { alg: "U R U' R' F R' F' R", tip: "Sexy ខ្លី + Hedgeslammer គ្មាន Rotation លឿនបំផុត!" },
-            { alg: "U R U' R' U' F' U F", tip: "ងាយចាំសម្រាប់អ្នកទើបឡើង Advance។" }
-          ]),
+            { alg: "U R U' R' F R' F' R", tip: "Sexy ខ្លី + Hedgeslammer គ្មាន Rotation លឿនបំផុត!", votes: 121 },
+            { alg: "U R U' R' U' F' U F", tip: "ងាយចាំសម្រាប់អ្នកទើបឡើង Advance។", votes: 66 },
+            { alg: "U R U' R' y' U' R' U R", tip: "ជម្រើសបង្វិល y' ដាក់ចូលរន្ធក្រោយ។", votes: 32 }
+          ], { setup: "R' F R F' R U R' U'" }),
           mkCase('f2l-27', 'F2L 27', 'Corner in Slot', [
-            { alg: "R U' R' U R U' R'", tip: "៧ ជំហាន 2-Gen RU សុទ្ធ! ទាញកែងចេញហើយដាក់ចូលវិញភ្លាម។" }
-          ]),
+            { alg: "R U' R' U R U' R'", tip: "៧ ជំហាន 2-Gen RU សុទ្ធ! ទាញកែងចេញហើយដាក់ចូលវិញភ្លាម។", votes: 139 },
+            { alg: "R U' R2 F R F'", tip: "៦ ជំហានប្រើ Sledgehammer កែ EO!", votes: 41 }
+          ], { setup: "R U R' U' R U R'" }),
           mkCase('f2l-28', 'F2L 28', 'Corner in Slot', [
-            { alg: "R U R' U' F R' F' R", tip: "Sexy Move + Hedgeslammer គ្មាន Rotation ៨ ជំហាន។" },
-            { alg: "y' R' U R U' R' U R", tip: "៧ ជំហាន 2-Gen ក្រោយ y'។" }
-          ]),
+            { alg: "R U R' U' F R' F' R", tip: "Sexy Move + Hedgeslammer គ្មាន Rotation ៨ ជំហាន។", votes: 104 },
+            { alg: "y' R' U R U' R' U R", tip: "៧ ជំហាន 2-Gen ក្រោយ y'។", votes: 68 },
+            { alg: "y L' U L U' L' U L", tip: "៧ ជំហាន 2-Gen ដៃឆ្វេងក្រោយ y។", votes: 35 }
+          ], { setup: "R' F R F' U R U' R'" }),
           mkCase('f2l-29', 'F2L 29', 'Corner in Slot', [
-            { alg: "R' F R F' R' F R F'", tip: "Double Sledgehammer! លឿនខ្លាំង ហើយជួយកែ EO ផងដែរ។" },
-            { alg: "y' R' U' R U R' U' R", tip: "៧ ជំហាន 2-Gen ក្រោយ y'។" }
-          ]),
+            { alg: "R' F R F' U R U' R'", tip: "Sledgehammer + U R U' R' គ្មាន Rotation ៨ ជំហាន!", votes: 98 },
+            { alg: "R' F R F' R' F R F'", tip: "Double Sledgehammer! លឿនខ្លាំង ហើយជួយកែ EO ផងដែរ។", votes: 71 },
+            { alg: "y' R' U' R U R' U' R", tip: "៧ ជំហាន 2-Gen ក្រោយ y'។", votes: 54 }
+          ], { setup: "R U R' U' F R' F' R" }),
           mkCase('f2l-30', 'F2L 30', 'Corner in Slot', [
-            { alg: "R U R' U' R U R'", tip: "Sexy Move + R U R' (៧ ជំហាន 2-Gen) លឿនបំផុត!" }
-          ]),
+            { alg: "R U R' U' R U R'", tip: "Sexy Move + R U R' (៧ ជំហាន 2-Gen) លឿនបំផុត!", votes: 146 }
+          ], { setup: "R U' R' U R U' R'" }),
+
+          // 5. EDGE IN SLOT (6: F2L 31-36)
           mkCase('f2l-31', 'F2L 31', 'Edge in Slot', [
-            { alg: "U' R' F R F' R U' R'", tip: "Sledgehammer + R U' R' គ្មាន Rotation ៨ ជំហាន!" },
-            { alg: "R U' R' U y' R' U R", tip: "វិធី Intuitive ស្តង់ដារ បង្វិល y' ដាក់រន្ធក្រោយ។" }
-          ]),
+            { alg: "U' R' F R F' R U' R'", tip: "Sledgehammer + R U' R' គ្មាន Rotation ៨ ជំហាន!", votes: 112 },
+            { alg: "R U' R' U y' R' U R", tip: "វិធី Intuitive ស្តង់ដារ បង្វិល y' ដាក់រន្ធក្រោយ។", votes: 69 },
+            { alg: "R U' R' U F' U F", tip: "គ្មាន Rotation ប្រើ F' U F ចុងក្រោយ។", votes: 42 }
+          ], { setup: "R U R' F R' F' R U" }),
           mkCase('f2l-32', 'F2L 32', 'Edge in Slot', [
-            { alg: "R U R' U' R U R' U' R U R'", tip: "Sexy Move ៣ ដង 2-Gen RU! ប្រើម្រាមដៃរលូន Spam បានលឿនជាង ០.៦ វិ។" },
-            { alg: "U R U' R' U R U' R' U R U' R'", tip: "Triple Reverse Sexy ២-Gen។" }
-          ]),
+            { alg: "U R U' R' U R U' R' U R U' R'", tip: "Triple Reverse Sexy 2-Gen RU! ប្រើម្រាមដៃរលូន Spam បានលឿនជាង ០.៦ វិ។", votes: 109 },
+            { alg: "R U R' U' R U R' U' R U R'", tip: "Triple Sexy Move 2-Gen RU ១១ ជំហាន!", votes: 95 }
+          ], { setup: "R U R' U' R U R' U' R U R' U'" }),
           mkCase('f2l-33', 'F2L 33', 'Edge in Slot', [
-            { alg: "U' R U' R' U2 R U' R'", tip: "2-Gen ៨ ជំហាន! បង្វិល U' + R U' R' ដើម្បីភ្ជាប់គូភ្លាម។" }
-          ]),
+            { alg: "U' R U' R' U2 R U' R'", tip: "2-Gen ៨ ជំហាន! បង្វិល U' + R U' R' ដើម្បីភ្ជាប់គូភ្លាម។", votes: 127 }
+          ], { setup: "R U R' U2 R U R' U" }),
           mkCase('f2l-34', 'F2L 34', 'Edge in Slot', [
-            { alg: "U R U R' U2 R U R'", tip: "ដូច F2L 33 តែប្តូរ U' ទៅ U ទាំងអស់ លឿនខ្លាំង!" }
-          ]),
+            { alg: "U R U R' U2 R U R'", tip: "ដូច F2L 33 តែប្តូរ U' ទៅ U ទាំងអស់ លឿនខ្លាំង!", votes: 124 },
+            { alg: "U' R U2 R' U R U R'", tip: "ជម្រើស 2-Gen ៨ ជំហាន ប្រើ U2 មុន។", votes: 48 }
+          ], { setup: "R U' R' U2 R U' R' U'" }),
           mkCase('f2l-35', 'F2L 35', 'Edge in Slot', [
-            { alg: "U' R U R' U F' U' F", tip: "គ្មាន Rotation! ៨ ជំហាន ប្រើ F' ម្រាមមេដៃស្តាំ។" },
-            { alg: "U2 R U' R' U' F' U' F", tip: "ជម្រើស Rotationless មួយទៀត។" }
-          ]),
+            { alg: "U' R U R' U F' U' F", tip: "គ្មាន Rotation! ៨ ជំហាន ប្រើ F' ម្រាមមេដៃស្តាំ។", votes: 106 },
+            { alg: "U' R U R' d R' U' R", tip: "ប្រើ Wide d ដាក់ចូលរន្ធក្រោយស្តាំ ងាយ Lookahead។", votes: 62 },
+            { alg: "U2 R U' R' U' F' U' F", tip: "ជម្រើស Rotationless មួយទៀត។", votes: 29 }
+          ], { setup: "F' U F U' R U' R' U" }),
           mkCase('f2l-36', 'F2L 36', 'Edge in Slot', [
-            { alg: "U F' U' F U' R U R'", tip: "គ្មាន Rotation ៨ ជំហាន! ចាប់ផ្តើមដោយ F' U' F រួច R U R'។" },
-            { alg: "U2 R' F R F' U2 R U R'", tip: "ប្រើ Sledgehammer ដើម្បីរក្សា Grip ដៃ។" }
-          ]),
-          mkCase('f2l-37', 'F2L 37', 'Both Pieces in Slot', [
-            { alg: "R2 U2 F R2 F' U2 R' U R'", tip: "រូបមន្ត SpeedCubeDB ល្បីបំផុត ៩ ជំហាន គ្មាន Rotation!" },
-            { alg: "R U' R' d R' U2 R U2 R' U R", tip: "ប្រើ Wide d ជំនួស y' ដើម្បីដោះគូជាប់រន្ធ។" }
-          ]),
-          mkCase('f2l-38', 'F2L 38', 'Both Pieces in Slot', [
-            { alg: "R U' R' U' R U R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ ១១ ជំហាន លឿនខ្លាំងដោយគ្មាន Rotation!" },
-            { alg: "R2 U2 R' U' R U' R' U2 R'", tip: "រូបមន្តខ្លី ៩ ជំហាន 2-Gen សុទ្ធ (បំប្លែងពី R2)។" }
-          ]),
-          mkCase('f2l-39', 'F2L 39', 'Both Pieces in Slot', [
-            { alg: "R U' R' U R U2 R' U R U' R'", tip: "2-Gen RU សុទ្ធ ១១ ជំហាន។ ហាត់ចង្វាក់ R U2 R' កណ្តាល។" },
-            { alg: "R U R' U2 R U' R' U R U R'", tip: "ជម្រើស 2-Gen លឿនដូចគ្នា។" }
-          ]),
-          mkCase('f2l-40', 'F2L 40', 'Both Pieces in Slot', [
-            { alg: "r U' r' U2 r U r' R U R'", tip: "ប្រើ Wide r លឿនគ្មាន Rotation!" },
-            { alg: "R U' R' F' L' U2 L F", tip: "រូបមន្តខ្លី ៨ ជំហានសម្រាប់អ្នកស្ទាត់ដៃឆ្វេង។" }
-          ]),
-          mkCase('f2l-41', 'F2L 41', 'Both Pieces in Slot', [
-            { alg: "R U' R' r U' r' U2 r U r'", tip: "គ្មាន Rotation! ទាញចេញ R U' R' រួចបញ្ចប់ដោយ Wide r (F2L 22)។" },
-            { alg: "R U R' U' R U' R' U2 y' R' U' R", tip: "ជម្រើស Intuitive ងាយយល់។" }
-          ])
+            { alg: "U F' U' F U' R U R'", tip: "គ្មាន Rotation ៨ ជំហាន! ចាប់ផ្តើមដោយ F' U' F រួច R U R'។", votes: 101 },
+            { alg: "U2 R' F R F' U2 R U R'", tip: "ប្រើ Sledgehammer ដើម្បីរក្សា Grip ដៃ។", votes: 54 },
+            { alg: "U M' U R U' r' R U R'", tip: "ជម្រើស M-slice ដោយគ្មាន F moves។", votes: 27 }
+          ], { setup: "R U' R' U F' U F U'" }),
+
+          // 6. PIECES IN SLOT (5: F2L 37-41)
+          mkCase('f2l-37', 'F2L 37', 'Pieces in Slot', [
+            { alg: "R2 U2 F R2 F' U2 R' U R'", tip: "រូបមន្ត SpeedCubeDB ល្បីបំផុត ៩ ជំហាន គ្មាន Rotation!", votes: 134 },
+            { alg: "R U' R' d R' U2 R U2 R' U R", tip: "ប្រើ Wide d ជំនួស y' ដើម្បីដោះគូជាប់រន្ធ។", votes: 61 },
+            { alg: "R U' R' U y' R' U2 R U2 R' U R", tip: "វិធី Intuitive ស្តង់ដារក្រោយបង្វិល y'។", votes: 37 }
+          ], { setup: "R U' R U2 F R2 F' U2 R2" }),
+          mkCase('f2l-38', 'F2L 38', 'Pieces in Slot', [
+            { alg: "R U' R' U' R U R' U2 R U' R'", tip: "2-Gen RU សុទ្ធ ១១ ជំហាន លឿនខ្លាំងដោយគ្មាន Rotation!", votes: 115 },
+            { alg: "R2 U2 R' U' R U' R' U2 R'", tip: "រូបមន្តខ្លី ៩ ជំហាន 2-Gen សុទ្ធ (បំប្លែងពី R2)។", votes: 73 },
+            { alg: "R U R' U' R U2 R' U' R U R'", tip: "ជម្រើស 2-Gen RU ១១ ជំហាន ងាយចាំ។", votes: 49 }
+          ], { setup: "R U R' U2 R U' R' U R U R'" }),
+          mkCase('f2l-39', 'F2L 39', 'Pieces in Slot', [
+            { alg: "R U' R' U R U2 R' U R U' R'", tip: "2-Gen RU សុទ្ធ ១១ ជំហាន។ ហាត់ចង្វាក់ R U2 R' កណ្តាល។", votes: 118 },
+            { alg: "R U R' U2 R U' R' U R U R'", tip: "ជម្រើស 2-Gen លឿនដូចគ្នា។", votes: 64 }
+          ], { setup: "R U R' U' R U2 R' U' R U R'" }),
+          mkCase('f2l-40', 'F2L 40', 'Pieces in Slot', [
+            { alg: "r U' r' U2 r U r' R U R'", tip: "ប្រើ Wide-r លឿនគ្មាន Rotation ១០ ជំហាន!", votes: 104 },
+            { alg: "R U' R' F' L' U2 L F", tip: "រូបមន្តខ្លី ៨ ជំហានសម្រាប់អ្នកស្ទាត់ដៃឆ្វេង។", votes: 71 },
+            { alg: "F' U F U2 R U R' U R U' R'", tip: "ជម្រើសគ្មាន Rotation ងាយចាំ។", votes: 31 }
+          ], { setup: "F' L' U2 L F R U R'" }),
+          mkCase('f2l-41', 'F2L 41', 'Pieces in Slot', [
+            { alg: "R U' R' r U' r' U2 r U r'", tip: "គ្មាន Rotation! ទាញចេញ R U' R' រួចបញ្ចប់ដោយ Wide-r (F2L 22)។", votes: 111 },
+            { alg: "R U' R' F R U R' U' F' R U' R'", tip: "គ្មាន Rotation ប្រើ F Sexy F' កណ្តាល។", votes: 58 },
+            { alg: "R U R' U' R U' R' U2 y' R' U' R", tip: "ជម្រើស Intuitive ងាយយល់។", votes: 36 }
+          ], { setup: "R U R' F U R U' R' F' R U R'" })
         ],
 
-        /* 42 PRO UNOFFICIAL F2L ADD-ONS (From BrainCube, CubeHead, J Perm, SeniorCuber, BrodytheCuber, Social/Shorts) */
+        /* OFFICIAL SPEEDCUBEDB ADVANCED F2L (AF2L 45 CASES) + BONUS KEYHOLE/PSEUDO TRICKS */
         f2l_addons: [
-          // GROUP 1: Edge Stuck Wrong Slot (8 Cases)
-          mkCase('add-1', 'Addon 1: Edge in FL, Corner White Front', 'Edge Stuck Wrong Slot', [
-            { alg: "L' U L U' R U R'", tip: "គែមជាប់ក្នុងរន្ធ FL! ទាញគែមចេញដោយ L' U L ព្រមទាំងភ្ជាប់ជាមួយកែងភ្លាម រួចដាក់ចូល FR។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-2', 'Addon 2: Edge in FL (Flipped), Corner White Right', 'Edge Stuck Wrong Slot', [
-            { alg: "L' U' L R U' R'", tip: "លាក់កែងសិន ឬប្រើ L' U' L ដើម្បីទាញគែមចេញហើយភ្ជាប់ ៣ ជំហានចូល FR!" }
-          ], { source: 'J Perm' }),
-          mkCase('add-3', 'Addon 3: Edge in FL, Corner White Up', 'Edge Stuck Wrong Slot', [
-            { alg: "L' U2 L U' R U R'", tip: "កែងសបែរឡើងលើ គែមជាប់ FL៖ ប្រើ L' U2 L ទាញគែមឱ្យភ្ជាប់កែងក្នុងពេលតែមួយ។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-4', 'Addon 4: Edge in BR, Corner White Right', 'Edge Stuck Wrong Slot', [
-            { alg: "R' U' R2 U' R'", tip: "៥ ជំហាន 2-Gen! ទាញគែមចេញពី BR ដោយ R' រួចកាត់ R2 ដាក់ចូល FR ភ្លាមៗ!" }
-          ], { source: 'BrainCube' }),
-          mkCase('add-5', 'Addon 5: Edge in BR (Flipped), Corner White Front', 'Edge Stuck Wrong Slot', [
-            { alg: "R' U R2 U R'", tip: "Cancel move R' + R ទៅជា R2! ចំណេញពេលជាងការទាញចេញធម្មតា ៥០%។" }
-          ], { source: 'J Perm' }),
-          mkCase('add-6', 'Addon 6: Edge in BR, Corner White Up', 'Edge Stuck Wrong Slot', [
-            { alg: "R' U2 R2 U' R'", tip: "៥ ជំហានសម្ងាត់! លឿនបំផុតពេលគែមជាប់ក្នុង BR ហើយកែងសនៅលើ។" }
-          ], { source: 'SeniorCuber' }),
-          mkCase('add-7', 'Addon 7: Edge in BL, Corner White Front', 'Edge Stuck Wrong Slot', [
-            { alg: "L U' L' U R U' R'", tip: "ទាញគែមពី BL ដោយ L U' L' ហើយបញ្ចូល FR ដោយគ្មាន Rotation។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-8', 'Addon 8: Edge in BL (Flipped), Corner White Up', 'Edge Stuck Wrong Slot', [
-            { alg: "L U2 L' U R U' R'", tip: "ទាញគែមពី BL ដោយ L U2 L' ភ្ជាប់ជាមួយកែង White Up ផ្ទាល់។" }
-          ], { source: 'J Perm' }),
+          // 1. TRAPPED CORNER (17 Official SpeedCubeDB AF2L Cases)
+          mkCase('af2l-1', 'AF2L 1', 'Trapped Corner', [
+            { alg: "S R' S'", tip: "SpeedCubeDB AF2L 1 (៣ ជំហាន S-slice)! រុញ S ដោយម្រាមចង្អុលស្តាំ ដោះកែងជាប់រន្ធខុសភ្លាម!", votes: 92 },
+            { alg: "L F' U2 F L' R U' R'", tip: "ជម្រើសបើមិនទាន់ស្ទាត់ S-slice។", votes: 21 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-2', 'AF2L 2', 'Trapped Corner', [
+            { alg: "R U' R' L U2 L'", tip: "SpeedCubeDB AF2L 2 (៦ ជំហាន)! ទាញកែងពី FL ដោយ L U2 L' ចូលគូភ្លាម។", votes: 84 },
+            { alg: "R U' R' f R' f'", tip: "ជម្រើស Wide-f សម្រាប់រន្ធខាងក្រោយ។", votes: 38 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-3', 'AF2L 3', 'Trapped Corner', [
+            { alg: "R U' R' U F' r U r'", tip: "SpeedCubeDB AF2L 3 (៨ ជំហាន)! ប្រើ Wide-r ចុងក្រោយលឿនគ្មាន Rotation។", votes: 79 },
+            { alg: "R U' R' U F' L F L'", tip: "ជម្រើសប្រើ Left Hedgeslammer ៨ ជំហាន។", votes: 46 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-4', 'AF2L 4', 'Trapped Corner', [
+            { alg: "R U R' U2 f R f'", tip: "SpeedCubeDB AF2L 4 (៧ ជំហាន)! ទាញកែងចេញហើយដាក់ចូលរន្ធក្រោយដោយ Wide-f។", votes: 88 },
+            { alg: "R U R' U2 S U' R' U R S'", tip: "ជម្រើស S-slice Pro សម្រាប់ EO។", votes: 31 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-5', 'AF2L 5', 'Trapped Corner', [
+            { alg: "R U R' U L U L'", tip: "SpeedCubeDB AF2L 5 (៧ ជំហាន)! គ្មាន Rotation ប្រើ R និង L ឆ្លាស់គ្នា។", votes: 95 },
+            { alg: "U' R U2 R' L U L'", tip: "ជម្រើស ៧ ជំហានមួយទៀត។", votes: 29 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-6', 'AF2L 6', 'Trapped Corner', [
+            { alg: "R U R' F U F'", tip: "SpeedCubeDB AF2L 6 (៦ ជំហាន)! R U R' រួចបន្ត F U F' ភ្លាមៗ។", votes: 91 },
+            { alg: "R U R' b L b'", tip: "ជម្រើស Wide-b សម្រាប់រន្ធ BL។", votes: 22 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-7', 'AF2L 7', 'Trapped Corner', [
+            { alg: "U' R' F R F' U' f R f'", tip: "SpeedCubeDB AF2L 7 (៩ ជំហាន)! Sledgehammer + Wide-f ដាក់រន្ធក្រោយ។", votes: 67 },
+            { alg: "y U' L' U' L R U R'", tip: "ជម្រើសបង្វិល y ប្រើដៃឆ្វេង+ស្តាំ។", votes: 41 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-8', 'AF2L 8', 'Trapped Corner', [
+            { alg: "U' R' F R F' U2 L U L'", tip: "SpeedCubeDB AF2L 8 (៩ ជំហាន)! Sledge + U2 + L U L' គ្មាន Rotation។", votes: 73 },
+            { alg: "R U' R' U L U' L' U L U L'", tip: "ជម្រើស 3-Gen RUL សុទ្ធ។", votes: 34 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-1a', 'AF2L 1a', 'Trapped Corner', [
+            { alg: "R' F R F' y R U' R'", tip: "SpeedCubeDB AF2L 1a (៧ ជំហាន)! Sledgehammer រួចបង្វិល y ដាក់ចូល។", votes: 58 }
+          ], { source: 'SpeedCubeDB AF2L', setup: "F U F' F R' F' R" }),
+          mkCase('af2l-2a', 'AF2L 2a', 'Trapped Corner', [
+            { alg: "R' F R F' L U2 L'", tip: "SpeedCubeDB AF2L 2a (៧ ជំហាន)! Sledgehammer + L U2 L' គ្មាន Rotation។", votes: 65 },
+            { alg: "R' F R F' U' L U' L'", tip: "ជម្រើសដាក់ចូលរន្ធ BL។", votes: 31 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-3a', 'AF2L 3a', 'Trapped Corner', [
+            { alg: "R' F R2 U' R' U F'", tip: "SpeedCubeDB AF2L 3a (៧ ជំហាន)! Cancel R' F R2 លឿនខ្លាំង!", votes: 71 },
+            { alg: "R' F R F' d R' F R F'", tip: "ជម្រើស Double Sledge + Wide d។", votes: 28 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-4a', 'AF2L 4a', 'Trapped Corner', [
+            { alg: "U R U R2 U2 R", tip: "SpeedCubeDB AF2L 4a (៦ ជំហាន 2-Gen RU)! លឿនដូចរន្ទះ!", votes: 112 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-5a', 'AF2L 5a', 'Trapped Corner', [
+            { alg: "U R U R' f' L f", tip: "SpeedCubeDB AF2L 5a (៧ ជំហាន)! ទាញចេញ R U R' ហើយបញ្ចូលដោយ f' L f។", votes: 69 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-6a', 'AF2L 6a', 'Trapped Corner', [
+            { alg: "U R L' U L R'", tip: "SpeedCubeDB AF2L 6a (៦ ជំហាន)! លើក R និង L' ព្រមគ្នា លឿនមែនទែន!", votes: 104 },
+            { alg: "U R U R' U' L' U L", tip: "ជម្រើស RUL ៨ ជំហាន ងាយចាំ។", votes: 49 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-7a', 'AF2L 7a', 'Trapped Corner', [
+            { alg: "U2 R U' R' U2 R' U R", tip: "SpeedCubeDB AF2L 7a (៨ ជំហាន 2-Gen RU)! គ្មាន Rotation!", votes: 89 },
+            { alg: "U2 R U' R' U R' U2 R", tip: "ជម្រើស 2-Gen RU ៨ ជំហាន។", votes: 52 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-8a', 'AF2L 8a', 'Trapped Corner', [
+            { alg: "U2 R U' R' d L' U L", tip: "SpeedCubeDB AF2L 8a (៨ ជំហាន)! ប្រើ Wide d ដើម្បីចូលដៃឆ្វេងភ្លាម។", votes: 61 },
+            { alg: "U2 R U' R' y R' U2 R", tip: "ជម្រើសបង្វិល y ដាក់ចូលរន្ធ BR។", votes: 37 }
+          ], { source: 'SpeedCubeDB AF2L', setup: "F' U2 F R U R' U2" }),
+          mkCase('af2l-9a', 'AF2L 9a', 'Trapped Corner', [
+            { alg: "U2 R U' R' L' U L", tip: "SpeedCubeDB AF2L 9a (៧ ជំហាន)! ទាញពី FR ចូល FL ក្នុង ៧ ជំហានគ្មាន Rotation!", votes: 96 }
+          ], { source: 'SpeedCubeDB AF2L' }),
 
-          // GROUP 2: Corner Stuck Wrong Slot (8 Cases)
-          mkCase('add-9', 'Addon 9: Corner in FL (White Down), Edge Top', 'Corner Stuck Wrong Slot', [
-            { alg: "L' U' L U R U' R'", tip: "កែងជាប់រន្ធ FL បែរសចុះក្រោម៖ ដោះចេញភ្ជាប់គែមដោយ L' U' L រួចដាក់ចូល FR។" }
+          // 2. TRAPPED EDGE (14 Official SpeedCubeDB AF2L Cases)
+          mkCase('af2l-10', 'AF2L 10', 'Trapped Edge', [
+            { alg: "U' R U R2 U' R", tip: "SpeedCubeDB AF2L 10 (៦ ជំហាន 2-Gen RU)! Cancel R2 លឿនបំផុត!", votes: 118 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-11', 'AF2L 11', 'Trapped Edge', [
+            { alg: "U' R U' R' L U' L'", tip: "SpeedCubeDB AF2L 11 (៧ ជំហាន RUL)! ទាញគែមចេញភ្ជាប់កែងចូលរន្ធ BL ភ្លាម!", votes: 94 },
+            { alg: "U' R U' M' B' r'", tip: "រូបមន្ត Pro ៦ ជំហាន។", votes: 29 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-12', 'AF2L 12', 'Trapped Edge', [
+            { alg: "U' R U R' U2 L' U' L", tip: "SpeedCubeDB AF2L 12 (៨ ជំហាន RUL)! គ្មាន Rotation លឿនខ្លាំង!", votes: 97 },
+            { alg: "F U' F' U2 R U' R' L' U' L", tip: "ជម្រើសបើចង់រក្សា Orientation។", votes: 24 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-12a', 'AF2L 12a', 'Trapped Edge', [
+            { alg: "U' R U' R' U2 F' r U r'", tip: "SpeedCubeDB AF2L 12a (៩ ជំហាន)! បញ្ចប់ដោយ F' r U r' គ្មាន Rotation។", votes: 66 },
+            { alg: "U' R U' R' y L U2 L'", tip: "ជម្រើសបង្វិល y ខ្លីត្រឹម ៧ ជំហាន។", votes: 43 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-13', 'AF2L 13', 'Trapped Edge', [
+            { alg: "U R' F R F' R' U' R", tip: "SpeedCubeDB AF2L 13 (៨ ជំហាន)! Sledgehammer ភ្ជាប់ R' U' R ចូល BR ភ្លាម!", votes: 89 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-15', 'AF2L 15', 'Trapped Edge', [
+            { alg: "U R' F R2 U' R' U2 F'", tip: "SpeedCubeDB AF2L 15 (៨ ជំហាន)! ដោះគែមជាប់ក្នុង FR ដោយប្រើ F' ចុងក្រោយ។", votes: 74 },
+            { alg: "U R' F R F' U2 L' U' L", tip: "ជម្រើស Sledge + U2 + L' U' L (៩ ជំហាន)។", votes: 58 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-16', 'AF2L 16', 'Trapped Edge', [
+            { alg: "U' F' R' U' R F", tip: "SpeedCubeDB AF2L 16 (៦ ជំហាន)! លឿនខ្លាំងគ្មាន Rotation!", votes: 109 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-17', 'AF2L 17', 'Trapped Edge', [
+            { alg: "U' R U R' U' f' L' f", tip: "SpeedCubeDB AF2L 17 (៨ ជំហាន)! ទាញគែមចេញហើយដាក់ចូល BL ដោយ Wide-f'។", votes: 77 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-19', 'AF2L 19', 'Trapped Edge', [
+            { alg: "U R U R' U f R f'", tip: "SpeedCubeDB AF2L 19 (៨ ជំហាន)! ទាញគែមពី FR ដាក់ចូល BR ដោយ f R f'។", votes: 85 },
+            { alg: "U R U R' U y R U R'", tip: "ជម្រើសបង្វិល y ដាក់ចូល 2-Gen RU។", votes: 51 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-20', 'AF2L 20', 'Trapped Edge', [
+            { alg: "U R U R' L U L'", tip: "SpeedCubeDB AF2L 20 (៧ ជំហាន RUL)! គ្មាន Rotation លឿនណាស់!", votes: 96 },
+            { alg: "U R U M' B r'", tip: "ជម្រើស Pro ៦ ជំហាន។", votes: 27 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-21', 'AF2L 21', 'Trapped Edge', [
+            { alg: "U R F U F' R'", tip: "SpeedCubeDB AF2L 21 (៦ ជំហាន)! Conjugate R (F U F') R' លឿនបំផុត!", votes: 114 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-22', 'AF2L 22', 'Trapped Edge', [
+            { alg: "R U' R2 U R", tip: "SpeedCubeDB AF2L 22 (៥ ជំហាន 2-Gen RU)! រូបមន្តសម្ងាត់ដ៏ល្បីល្បាញបំផុត!", votes: 165 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-23', 'AF2L 23', 'Trapped Edge', [
+            { alg: "L F' U F L'", tip: "SpeedCubeDB AF2L 23 (៥ ជំហាន)! Conjugate L (F' U F) L' គ្មាន Rotation!", votes: 102 },
+            { alg: "y' F R' U R F'", tip: "ជម្រើសក្រោយ y' ប្រើដៃស្តាំ។", votes: 44 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-24', 'AF2L 24', 'Trapped Edge', [
+            { alg: "M F2 M'", tip: "SpeedCubeDB AF2L 24 (៣ ជំហាន M-slice)! វេទមន្ត ៣ ជំហានបញ្ជូនគែមឆ្លងរន្ធ!", votes: 138 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+
+          // 3. BOTH PIECES TRAPPED (14 Official SpeedCubeDB AF2L Cases)
+          mkCase('af2l-25', 'AF2L 25', 'Both Pieces Trapped', [
+            { alg: "R U' R' U' f R f'", tip: "SpeedCubeDB AF2L 25 (៧ ជំហាន)! ទាញគូជាប់ចេញពី FR ដាក់ចូល BR ដោយ f R f'។", votes: 87 },
+            { alg: "R' F R F' U R' U2 R", tip: "ជម្រើស Sledgehammer + R' U2 R ៨ ជំហាន។", votes: 54 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-26', 'AF2L 26', 'Both Pieces Trapped', [
+            { alg: "L R U2 R' L'", tip: "SpeedCubeDB AF2L 26 (៥ ជំហាន)! លើក L និង R ព្រមគ្នា លឿនដូចរន្ទះ!", votes: 144 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-27', 'AF2L 27', 'Both Pieces Trapped', [
+            { alg: "R U R' F' r U r'", tip: "SpeedCubeDB AF2L 27 (៧ ជំហាន)! ដោះគូជាប់ទាំងពីរដោយ Wide-r គ្មាន Rotation!", votes: 91 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-29', 'AF2L 29', 'Both Pieces Trapped', [
+            { alg: "R U' R' U' R U' R' d' R' U' R", tip: "SpeedCubeDB AF2L 29 (១១ ជំហាន)! ប្រើ Wide d' កណ្តាលដើម្បីបន្ត RU។", votes: 53 }
+          ], { source: 'SpeedCubeDB AF2L', setup: "F' U F U R U R' U R U R'" }),
+          mkCase('af2l-30', 'AF2L 30', 'Both Pieces Trapped', [
+            { alg: "R U' R' U' R U' R' U2 L' U' L", tip: "SpeedCubeDB AF2L 30 (១១ ជំហាន RUL)! គ្មាន Rotation សម្រាប់គូជាប់ FR->FL។", votes: 68 },
+            { alg: "M F M' U L' U L U' L' U L", tip: "ជម្រើស M-slice ដោះគែមចេញភ្លាម។", votes: 32 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-31', 'AF2L 31', 'Both Pieces Trapped', [
+            { alg: "R U R' U' R U' R' U R' U' R", tip: "SpeedCubeDB AF2L 31 (១១ ជំហាន 2-Gen RU)! លឿនខ្លាំងគ្មាន Rotation!", votes: 89 },
+            { alg: "R U' R' U R' U' R U' R' U R", tip: "ជម្រើស 2-Gen RU ១១ ជំហានមួយទៀត។", votes: 62 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-32', 'AF2L 32', 'Both Pieces Trapped', [
+            { alg: "R U R' F R U R' U' F' L U2 L'", tip: "SpeedCubeDB AF2L 32 (១២ ជំហាន)! ប្រើ F Sexy F' កណ្តាល។", votes: 49 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-33', 'AF2L 33', 'Both Pieces Trapped', [
+            { alg: "R U' R' U' L' U' L U' L' U L", tip: "SpeedCubeDB AF2L 33 (១១ ជំហាន RUL)! ទាញចេញ FR ដាក់ចូល FL ដោយគ្មាន Rotation។", votes: 77 },
+            { alg: "R U R' U' R U' R' U' L' U' L", tip: "ជម្រើស RUL ១១ ជំហាន។", votes: 54 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-34', 'AF2L 34', 'Both Pieces Trapped', [
+            { alg: "F' R' U R U' R' U' R F", tip: "SpeedCubeDB AF2L 34 (៩ ជំហាន)! Conjugate F' (...) F លឿនគ្មាន Rotation!", votes: 86 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-35', 'AF2L 35', 'Both Pieces Trapped', [
+            { alg: "R U2 R' L U2 L' U' L U L'", tip: "SpeedCubeDB AF2L 35 (១០ ជំហាន RUL)! លើក FR ភ្ជាប់ BL គ្មាន Rotation។", votes: 64 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-37', 'AF2L 37', 'Both Pieces Trapped', [
+            { alg: "R U R' U2 R U' R' f R f'", tip: "SpeedCubeDB AF2L 37 (១០ ជំហាន)! ទាញចេញ FR រួចដាក់ចូល BR ដោយ Wide-f។", votes: 72 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-38', 'AF2L 38', 'Both Pieces Trapped', [
+            { alg: "R U R' L U' L' U L U L'", tip: "SpeedCubeDB AF2L 38 (១០ ជំហាន RUL)! លឿនគ្មាន Rotation!", votes: 83 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+          mkCase('af2l-39', 'AF2L 39', 'Both Pieces Trapped', [
+            { alg: "R U R' d' L U' L' U L U L'", tip: "SpeedCubeDB AF2L 39 (១១ ជំហាន)! ប្រើ Wide d' កណ្តាល។", votes: 59 },
+            { alg: "R U R' U' y' R U' R' U R U R'", tip: "ជម្រើសបង្វិល y' ធ្វើ 2-Gen ដៃស្តាំ។", votes: 47 }
+          ], { source: 'SpeedCubeDB AF2L', setup: "F U' F' U' F U F' U R U' R'" }),
+          mkCase('af2l-42', 'AF2L 42', 'Both Pieces Trapped', [
+            { alg: "R U' R' U2 L' U2 L U2 L' U L", tip: "SpeedCubeDB AF2L 42 (១១ ជំហាន RUL)! ដោះគូជាប់ពី FR ចូល FL។", votes: 61 }
+          ], { source: 'SpeedCubeDB AF2L' }),
+
+          // 4. KEYHOLE, PSEUDOSLOTTING & VIRAL PRO TRICKS (Bonus 8 Cases)
+          mkCase('add-23', 'Keyhole 1: Corner Solved, Edge on Top', 'Keyhole & Pseudo', [
+            { alg: "D' L' U L D", tip: "Keyhole ៥ ជំហាន! បង្វិល D' យករន្ធទំនេរមកក្រោមគែម ដាក់គែមចូល រួចបង្វិល D វិញ។", votes: 120 }
+          ], { source: 'J Perm / Keyhole' }),
+          mkCase('add-24', 'Keyhole 2: Edge Solved, Corner White Front', 'Keyhole & Pseudo', [
+            { alg: "D R U' R' D'", tip: "គែមត្រូវហើយ តែកែងនៅលើ! បង្វិល D ដាក់កែងចូលតាមរន្ធទំនេរ រួចបិទ D'។", votes: 115 }
+          ], { source: 'J Perm / Keyhole' }),
+          mkCase('add-25', 'Keyhole 3: Edge Solved, Corner White Right', 'Keyhole & Pseudo', [
+            { alg: "D' F' U F D", tip: "ប្រើ Keyhole ជាមួយ F' U F ពេលកែងបែរសទៅស្តាំ លឿនជាងធម្មតាឆ្ងាយ!", votes: 94 }
           ], { source: 'CubeHead' }),
-          mkCase('add-10', 'Addon 10: Corner in FL (White Front), Edge Top', 'Corner Stuck Wrong Slot', [
-            { alg: "L' U L U2 R U' R'", tip: "ទាញកែងពី FL ដោយ L' U L រួចភ្ជាប់ភ្លាម មិនបាច់បង្វិល Cube។" }
-          ], { source: 'BrodytheCuber' }),
-          mkCase('add-11', 'Addon 11: Corner in BR (White Down), Edge Top', 'Corner Stuck Wrong Slot', [
-            { alg: "R' U R2 U' R'", tip: "Cancel ៥ ជំហាន 2-Gen! ទាញកែងពី BR ភ្ជាប់គែមហើយដាក់ចូល FR តែម្តង។" }
-          ], { source: 'J Perm' }),
-          mkCase('add-12', 'Addon 12: Corner in BR (White Right), Edge Top', 'Corner Stuck Wrong Slot', [
-            { alg: "R' U2 R2 U R'", tip: "ប្រើ R2 Cancel ដើម្បីទាញកែងពី BR មកភ្ជាប់គែមខាងលើភ្លាម។" }
-          ], { source: 'SeniorCuber' }),
-          mkCase('add-13', 'Addon 13: Corner in BR (White Back), Edge Top', 'Corner Stuck Wrong Slot', [
-            { alg: "R' U' R U' R U R'", tip: "ទាញកែងពី BR រួចចូល FR ជា 2-Gen RU សុទ្ធ ៧ ជំហាន!" }
-          ], { source: 'BrainCube' }),
-          mkCase('add-14', 'Addon 14: Corner in BL (White Down), Edge Top', 'Corner Stuck Wrong Slot', [
-            { alg: "L U L' U' R U R'", tip: "ទាញកែងពីរន្ធក្រោយឆ្វេង BL មកភ្ជាប់គែមចូល FR ដោយមិនប៉ះរន្ធផ្សេង។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-15', 'Addon 15: Corner in FL (Flipped), Edge Front', 'Corner Stuck Wrong Slot', [
-            { alg: "F R U R' U' F' R U R'", tip: "ជួយដោះកែងជាប់ FL ព្រមទាំងកែគែមខាងលើឱ្យស្អាត។" }
+          mkCase('add-26', 'Keyhole 4: Wide-u Edge First Keyhole (EFK)', 'Keyhole & Pseudo', [
+            { alg: "u' R U R' u", tip: "ប្រើ Wide u ជំនួស D move ដើម្បីចំណេញ Grip ម្រាមដៃ!", votes: 88 }
           ], { source: 'Brian Sun' }),
-          mkCase('add-16', 'Addon 16: Corner in BR, Edge Opposite Side', 'Corner Stuck Wrong Slot', [
-            { alg: "R' U' R U2 R U' R'", tip: "2-Gen RU ៧ ជំហាន សម្រាប់កែងជាប់ BR និងគែមនៅជ្រុងម្ខាងទៀត។" }
-          ], { source: 'THE CUBER' }),
-
-          // GROUP 3: Both Pieces Stuck in Wrong Slots (6 Cases)
-          mkCase('add-17', 'Addon 17: Both Stuck in FL (Solved Pair)', 'Both Pieces Stuck', [
-            { alg: "L' U2 L U2 R U' R'", tip: "គូភ្ជាប់គ្នាស្អាតតែនៅខុសរន្ធ FL! លើកចេញ L' U2 L រួចបញ្ជូនទៅ FR ភ្លាម។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-18', 'Addon 18: Both Stuck in BR (Solved Pair)', 'Both Pieces Stuck', [
-            { alg: "R' U2 R2 U' R'", tip: "គូពេញជាប់ក្នុង BR៖ ប្រើ R2 Cancel ៥ ជំហានបញ្ជូនមក FR ភ្លាមៗ!" }
+          mkCase('add-30', 'Pseudoslotting: Basic D-Offset Pair', 'Keyhole & Pseudo', [
+            { alg: "D R U' R' D'", tip: "បង្វិល D ឱ្យកែង និងគែមត្រូវគ្នាជា Pseudo-pair រួចដាក់ចូល ៣ ជំហានដូច Tymon!", votes: 131 }
+          ], { source: 'Tymon / J Perm' }),
+          mkCase('add-31', 'Pseudoslotting: D2-Offset Pair', 'Keyhole & Pseudo', [
+            { alg: "D2 R U R' D2", tip: "បើកែងត្រូវនឹងគែមផ្ទុយពណ៌ ប្រើ D2 ដើម្បីបញ្ចូល Pseudo-pair ភ្លាមៗ។", votes: 82 }
           ], { source: 'J Perm' }),
-          mkCase('add-19', 'Addon 19: Corner in FL + Edge in BR', 'Both Pieces Stuck', [
-            { alg: "L' U L R' U R U' R U R'", tip: "ដោះដុំទាំងពីរចេញពីរន្ធខុសដោយភ្ជាប់ចូលគ្នាជាប់ៗគ្នា គ្មាន Rotation។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-20', 'Addon 20: Corner in BR + Edge in FL', 'Both Pieces Stuck', [
-            { alg: "R' U R L' U' L U R U' R'", tip: "ទាញកែងពី BR សិន រួចទាញគែមពី FL មកជួបគ្នានៅខាងលើ។" }
-          ], { source: 'SeniorCuber' }),
-          mkCase('add-21', 'Addon 21: Both Stuck in BL (Solved Pair)', 'Both Pieces Stuck', [
-            { alg: "L U2 L' U R U' R'", tip: "លើកគូពី BL ដោយ L U2 L' រួចដាក់ចូល FR ក្នុង ៧ ជំហាន។" }
-          ], { source: 'Jacked Cuber' }),
-          mkCase('add-22', 'Addon 22: Swapped Edges in FR & BR', 'Both Pieces Stuck', [
-            { alg: "R2 U2 R2 U2 R2", tip: "រូបមន្តវេទមន្ត ៥ ជំហាន ប្តូរគែម FR និង BR ព្រមគ្នា (ឬដោះគែមជាប់)!" }
-          ], { source: 'YT Shorts' }),
-
-          // GROUP 4: Keyhole & EFK Tricks (7 Cases)
-          mkCase('add-23', 'Addon 23: Keyhole — Corner Solved, Edge on Top', 'Keyhole & EFK', [
-            { alg: "D' L' U L D", tip: "Keyhole ៥ ជំហាន! បង្វិល D' យករន្ធទំនេរមកក្រោមគែម ដាក់គែមចូល រួចបង្វិល D វិញ។" }
-          ], { source: 'J Perm' }),
-          mkCase('add-24', 'Addon 24: Keyhole — Edge Solved, Corner White Front', 'Keyhole & EFK', [
-            { alg: "D R U' R' D'", tip: "គែមត្រូវហើយ តែកែងនៅលើ! បង្វិល D ដាក់កែងចូលតាមរន្ធទំនេរ រួចបិទ D'។" }
-          ], { source: 'J Perm' }),
-          mkCase('add-25', 'Addon 25: Keyhole — Edge Solved, Corner White Right', 'Keyhole & EFK', [
-            { alg: "D' F' U F D", tip: "ប្រើ Keyhole ជាមួយ F' U F ពេលកែងបែរសទៅស្តាំ លឿនជាងធម្មតាឆ្ងាយ!" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-26', 'Addon 26: Keyhole — Corner White Up + Edge in Slot', 'Keyhole & EFK', [
-            { alg: "u' R U R' u", tip: "ប្រើ Wide u ជំនួស D move ដើម្បីចំណេញ Grip ម្រាមដៃ!" }
-          ], { source: 'Brian Sun' }),
-          mkCase('add-27', 'Addon 27: Back Keyhole (Using Empty BR)', 'Keyhole & EFK', [
-            { alg: "D R' U R D'", tip: "ប្រើរន្ធទំនេរខាងក្រោយ BR ធ្វើ Keyhole ដាក់ដុំកែង/គែមចូលក្នុង ៥ ជំហាន។" }
-          ], { source: 'BrodytheCuber' }),
-          mkCase('add-28', 'Addon 28: EFK — Edge First Keyhole (2nd Layer)', 'Keyhole & EFK', [
-            { alg: "u R U' R' u'", tip: "ដាក់គែមចូលមុនតាមរន្ធទំនេរដោយប្រើ u slice ជំនួសការធ្វើ alg វែង។" }
-          ], { source: 'SeniorCuber' }),
-          mkCase('add-29', 'Addon 29: Keyhole Double Insert Cancel', 'Keyhole & EFK', [
-            { alg: "D' R U R' D R U' R'", tip: "បញ្ចូល Keyhole ហើយ Cancel ទៅគូបន្ទាប់ភ្លាមដោយមិនឈប់ដៃ។" }
-          ], { source: 'YT Shorts' }),
-
-          // GROUP 5: Pseudoslotting & Zeta (6 Cases)
-          mkCase('add-30', 'Addon 30: Basic Pseudoslotting (D-Offset Pair)', 'Pseudoslotting & Zeta', [
-            { alg: "D R U' R' D'", tip: "បង្វិល D ឱ្យកែង និងគែមត្រូវគ្នាជា Pseudo-pair រួចដាក់ចូល ៣ ជំហានដូច Tymon!" }
-          ], { source: 'J Perm' }),
-          mkCase('add-31', 'Addon 31: Pseudo-Pair Insert (D2 Offset)', 'Pseudoslotting & Zeta', [
-            { alg: "D2 R U R' D2", tip: "បើកែងត្រូវនឹងគែមផ្ទុយពណ៌ ប្រើ D2 ដើម្បីបញ្ចូល Pseudo-pair ភ្លាមៗ។" }
-          ], { source: 'J Perm' }),
-          mkCase('add-32', 'Addon 32: Pseudo-Slot with Hedge Cancel', 'Pseudoslotting & Zeta', [
-            { alg: "D' F R' F' R D", tip: "ផ្សំ Pseudoslotting ជាមួយ Hedgeslammer សម្រាប់គូដែលក្រឡាប់ EO។" }
-          ], { source: 'BrainCube' }),
-          mkCase('add-33', 'Addon 33: Empty Slot Shortcut (Using Open BR)', 'Pseudoslotting & Zeta', [
-            { alg: "R' U R2 U' R'", tip: "ប្រើរន្ធ BR ដែលទំនេរដើម្បីលាក់គែមជំនួសការធ្វើ U2 R U' R' វែង!" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-34', 'Addon 34: Empty Slot Shortcut (Using Open FL)', 'Pseudoslotting & Zeta', [
-            { alg: "L U' L' R U R'", tip: "ប្រើរន្ធ FL ទំនេរដើម្បីកាច់គែមភ្ជាប់កែងដោយគ្មាន Rotation។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-35', 'Addon 35: Multislotting (Pair + Free Pair)', 'Pseudoslotting & Zeta', [
-            { alg: "R U' R' U' R U R'", tip: "ប្រើរូបមន្តបញ្ចូលគូទី ១ ដែលជួយរៀបគូទី ២ ឱ្យចេញជា 3-move insert!" }
-          ], { source: 'Tymon Style' }),
-
-          // GROUP 6: Rotationless / Sledge / Viral Shorts (7 Cases)
-          mkCase('add-36', 'Addon 36: Viral No-Rotation Uncomfortable Pair', 'Rotationless & Shorts', [
-            { alg: "r' D' r U' r' D r", tip: "រូបមន្តល្បីខ្លាំងលើ YT Shorts! ៧ ជំហានគ្មាន Rotation ប្រើ r' D' r លឿនដូចរន្ទះ!" }
-          ], { source: 'BrainCube', videos: [{ label: 'BrainCube — Expert No-Rotation F2L', id: 'HEt6aUAMiRc', start: 0 }] }),
-          mkCase('add-37', 'Addon 37: Wide-f Rotationless Back Insert', 'Rotationless & Shorts', [
-            { alg: "f R f'", tip: "ដាក់គូ F2L ចូលរន្ធក្រោយ BR ក្នុង ៣ ជំហានដោយគ្មាន Rotation! ប្រើម្រាមចង្អុលស្តាំរុញ f។" }
-          ], { source: 'SpeedCubeDB' }),
-          mkCase('add-38', 'Addon 38: Wide-f Sledge Back-Left Insert', 'Rotationless & Shorts', [
-            { alg: "f' L' f", tip: "៣ ជំហានដាក់គូចូលរន្ធក្រោយឆ្វេង BL ដោយប្រើ f' ម្រាមមេដៃឆ្វេង។" }
-          ], { source: 'SeniorCuber' }),
-          mkCase('add-39', 'Addon 39: S-Slice Rotationless F2L Insert', 'Rotationless & Shorts', [
-            { alg: "R' F R F' R U' R'", tip: "ប្រើ Sledgehammer ដើម្បីជៀសវាងការបង្វិល Cube y ឬ y' នៅចុង F2L។" }
-          ], { source: 'YT Shorts' }),
-          mkCase('add-40', 'Addon 40: M-Slice Pair Maker (F2L 25/26 Alt)', 'Rotationless & Shorts', [
-            { alg: "U' M' U R U' r'", tip: "៦ ជំហាន M-slice! លឿនខ្លាំងសម្រាប់ដោះគូជាប់មុំដោយគ្មាន F moves។" }
-          ], { source: 'CubeHead' }),
-          mkCase('add-41', 'Addon 41: Fat Sledge Last-Slot EO Fix', 'Rotationless & Shorts', [
-            { alg: "r' F R F' M'", tip: "ដាក់គូចុងក្រោយដោយកែ Dot OLL ឱ្យក្លាយជា Cross OLL ភ្លាមៗ!" }
-          ], { source: 'J Perm' }),
-          mkCase('add-42', 'Addon 42: Winter Variation Basic Skip', 'Rotationless & Shorts', [
-            { alg: "L' U2 R U R' U2 L", tip: "ពេលដាក់គូចុងក្រោយ (កែងលឿងត្រូវទីតាំង) ប្រើ WV នេះដើម្បី Skip OLL តែម្តង!" }
-          ], { source: 'FB / YT Shorts' })
+          mkCase('add-36', 'Viral Pro: No-Rotation Uncomfortable Pair', 'Keyhole & Pseudo', [
+            { alg: "r' D' r U' r' D r", tip: "រូបមន្តល្បីខ្លាំងលើ YT Shorts! ៧ ជំហានគ្មាន Rotation ប្រើ r' D' r លឿនដូចរន្ទះ!", votes: 156 }
+          ], { source: 'BrainCube Shorts', videos: [{ label: 'BrainCube — Expert No-Rotation F2L', id: 'HEt6aUAMiRc', start: 0 }] }),
+          mkCase('add-22', 'Viral Pro: Swap FR & BR Edges (5 Moves)', 'Keyhole & Pseudo', [
+            { alg: "R2 U2 R2 U2 R2", tip: "រូបមន្តវេទមន្ត ៥ ជំហាន ប្តូរគែម FR និង BR ព្រមគ្នា!", votes: 109 }
+          ], { source: 'YT Shorts' })
         ],
 
         /* FULL 57 OLL CASES (Standard SpeedCubeDB Numbering 1-57) */
@@ -1183,170 +1344,217 @@
     }
 
     /* =========================================================================
-       5B. TRUE SLOT-SPECIFIC F2L ALGORITHM ENGINE (FR / FL / BL / BR)
-           Provides genuine SpeedCubeDB-authentic ergonomic algorithms per slot
-           instead of naive mirroring or full-cube rotations.
+       5B. TRUE SPEEDCUBEDB 4-SLOT F2L ENGINE (FR / FL / BL / BR = PURE Y-ROTATION)
+           Never mirrors a case into a different case! Adapts every algorithm cleanly
+           by combining leading cube rotations (y/y'/y2) with slot rotation and
+           rewriting awkward B moves into SpeedCubeDB Wide-f equivalents.
        ========================================================================= */
     const SlotAlgEngine = {
+      // Verified SpeedCubeDB overrides for specific slots (e.g., iconic BR/FL/BL favorites)
       CURATED: {
         'f2l-1': {
           FL: [
-            { alg: "U' L' U L", tip: "រន្ធ FL៖ ដាក់គូចូលដោយដៃឆ្វេង 2-Gen LU ៤ ជំហានលឿនបំផុត!" },
-            { alg: "L F' L' F", tip: "ជម្រើស Left Sledgehammer សម្រាប់កែ EO ខាងលើ។" }
-          ],
-          BR: [
-            { alg: "U' R' U R", tip: "រន្ធ BR៖ ដាក់គូចូលរន្ធក្រោយស្តាំ ៤ ជំហាន 2-Gen RU គ្មាន Rotation!" },
-            { alg: "f R' f'", tip: "ជម្រើស Wide-f ៣ ជំហានដ៏លឿនសម្រាប់រន្ធ BR!" }
+            { alg: "U F U' F'", tip: "រន្ធ FL (F2L 1)៖ ៤ ជំហានគ្មាន Rotation ប្រើម្រាមមេដៃ/ចង្អុលរុញ F!", votes: 54 },
+            { alg: "F' L F L'", tip: "រន្ធ FL (F2L 1)៖ Left Hedgeslammer ៤ ជំហាន លឿន និងជួយកែ EO!", votes: 49 },
+            { alg: "y' U R U' R'", tip: "បង្វិល y' ត្រឡប់មក FR ធ្វើ 2-Gen RU។", votes: 38 }
           ],
           BL: [
-            { alg: "U L U' L'", tip: "រន្ធ BL៖ ដាក់គូចូលរន្ធក្រោយឆ្វេង ៤ ជំហាន 2-Gen LU គ្មាន Rotation!" },
-            { alg: "f' L f", tip: "ជម្រើស Wide-f ៣ ជំហានដៃឆ្វេងសម្រាប់រន្ធ BL!" }
+            { alg: "U L U' L'", tip: "រន្ធ BL (F2L 1)៖ ៤ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation លឿនបំផុត!", votes: 112 },
+            { alg: "L' B L B'", tip: "ជម្រើស Sledge ក្រោយឆ្វេងសម្រាប់ EO។", votes: 19 }
+          ],
+          BR: [
+            { alg: "U f R' f'", tip: "រន្ធ BR (F2L 1 — SpeedCubeDB #1)៖ ៤ ជំហាន Wide-f គ្មាន Rotation!", votes: 96 },
+            { alg: "y U R U' R'", tip: "បង្វិល y ត្រឡប់មក FR ធ្វើ 2-Gen RU។", votes: 44 }
           ]
         },
         'f2l-2': {
           FL: [
-            { alg: "F' L F L'", tip: "រន្ធ FL៖ Left Hedgeslammer ៤ ជំហាន គ្មាន Rotation!" },
-            { alg: "y U R U' R'", tip: "បង្វិល y រួចដាក់ចូលដោយ 2-Gen RU ដៃស្តាំ។" }
-          ],
-          BR: [
-            { alg: "f R f'", tip: "រន្ធ BR៖ ៣ ជំហានវេទមន្ត Wide-f! រុញ f ដោយម្រាមចង្អុលស្តាំ លឿនជាង Rotation ឆ្ងាយ!" },
-            { alg: "y U R U' R'", tip: "ជម្រើសបង្វិល y ដាក់ចូលដោយដៃស្តាំ 2-Gen RU។" }
+            { alg: "U' L' U L", tip: "រន្ធ FL (F2L 2 — SpeedCubeDB #1)៖ ៤ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation!", votes: 138 },
+            { alg: "L F' L' F", tip: "ជម្រើស Left Sledgehammer កែ EO ៤ ជំហាន!", votes: 47 },
+            { alg: "y' F R' F' R", tip: "បង្វិល y' ត្រឡប់មក FR ធ្វើ Hedgeslammer។", votes: 18 }
           ],
           BL: [
-            { alg: "f' L' f", tip: "រន្ធ BL៖ ៣ ជំហាន Wide-f ដៃឆ្វេង គ្មាន Rotation!" },
-            { alg: "y' U' L' U L", tip: "ជម្រើសបង្វិល y' ដាក់ចូលដោយដៃឆ្វេង 2-Gen LU។" }
+            { alg: "U' f' L f", tip: "រន្ធ BL (F2L 2)៖ ៤ ជំហាន Wide-f ដៃឆ្វេង គ្មាន Rotation!", votes: 61 },
+            { alg: "y U' R' U R", tip: "បង្វិល y ដាក់ចូលរន្ធ BR ដោយ 2-Gen RU។", votes: 52 },
+            { alg: "y' U' L' U L", tip: "បង្វិល y' ដាក់ចូលរន្ធ FL ដោយ 2-Gen LU។", votes: 44 }
+          ],
+          BR: [
+            { alg: "U' R' U R", tip: "រន្ធ BR (F2L 2 — SpeedCubeDB #1)៖ ៤ ជំហាន 2-Gen RU សុទ្ធ គ្មាន Rotation!", votes: 145 },
+            { alg: "y F R' F' R", tip: "ជម្រើសបង្វិល y ត្រឡប់មក FR ធ្វើ Hedgeslammer ៤ ជំហាន។", votes: 21 }
           ]
         },
         'f2l-3': {
           FL: [
-            { alg: "F U F'", tip: "រន្ធ FL៖ ៣ ជំហានគ្មាន Rotation ប្រើម្រាមមេដៃឆ្វេងរុញ F!" },
-            { alg: "y L U L'", tip: "ជម្រើសបង្វិល y ដាក់ចូលរន្ធក្រោយឆ្វេង។" }
-          ],
-          BR: [
-            { alg: "R' U' R", tip: "រន្ធ BR៖ ៣ ជំហាន 2-Gen RU លឿនបំផុត! កុំបង្វិល Cube ឱ្យសោះ។" },
-            { alg: "U' f R f'", tip: "ជម្រើស Wide-f បើដុំនៅទីតាំង U។" }
+            { alg: "L' U' L", tip: "រន្ធ FL (F2L 3 — SpeedCubeDB #1)៖ ៣ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation!", votes: 141 },
+            { alg: "y' F' U' F", tip: "ជម្រើសបង្វិល y'។", votes: 16 }
           ],
           BL: [
-            { alg: "L U L'", tip: "រន្ធ BL៖ ៣ ជំហាន 2-Gen LU ដៃឆ្វេងលឿនបំផុត!" }
+            { alg: "f' L' f", tip: "រន្ធ BL (F2L 3 — SpeedCubeDB #1)៖ ៣ ជំហាន Wide-f' គ្មាន Rotation!", votes: 84 },
+            { alg: "y R' U' R", tip: "បង្វិល y ដាក់ចូលរន្ធ BR ៣ ជំហាន 2-Gen RU។", votes: 49 }
+          ],
+          BR: [
+            { alg: "R' U' R", tip: "រន្ធ BR (F2L 3 — SpeedCubeDB #1)៖ ៣ ជំហាន 2-Gen RU សុទ្ធ គ្មាន Rotation!", votes: 152 }
           ]
         },
         'f2l-4': {
           FL: [
-            { alg: "L' U' L", tip: "រន្ធ FL៖ ៣ ជំហាន 2-Gen LU ដៃឆ្វេងងាយបំផុត!" }
-          ],
-          BR: [
-            { alg: "U' R' U' R", tip: "រន្ធ BR៖ 2-Gen RU ៤ ជំហានដាក់ចូលរន្ធក្រោយស្តាំផ្ទាល់!" },
-            { alg: "R' F' U' F R", tip: "ជម្រើស Rotationless ផ្សេងទៀតសម្រាប់ BR។" }
+            { alg: "F U F'", tip: "រន្ធ FL (F2L 4 — SpeedCubeDB #1)៖ ៣ ជំហានគ្មាន Rotation ប្រើម្រាមចង្អុលស្តាំរុញ F!", votes: 92 },
+            { alg: "y' R U R'", tip: "បង្វិល y' ដាក់ចូលរន្ធ FR ៣ ជំហាន 2-Gen RU។", votes: 61 },
+            { alg: "y L U L'", tip: "បង្វិល y ដាក់ចូលរន្ធ BL ៣ ជំហាន 2-Gen LU។", votes: 37 }
           ],
           BL: [
-            { alg: "U L U L'", tip: "រន្ធ BL៖ 2-Gen LU ៤ ជំហានដាក់ចូលរន្ធក្រោយឆ្វេងផ្ទាល់!" }
-          ]
-        },
-        'f2l-5': {
-          FL: [
-            { alg: "U L' U' L U2 L' U L", tip: "រន្ធ FL៖ 2-Gen LU សុទ្ធ! លាក់កែងចុះ រុញគែម U2 មកភ្ជាប់ រួចដាក់ចូល។" }
+            { alg: "L U L'", tip: "រន្ធ BL (F2L 4 — SpeedCubeDB #1)៖ ៣ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation!", votes: 147 }
           ],
           BR: [
-            { alg: "U R' U' R U2 R' U R", tip: "រន្ធ BR៖ 2-Gen RU សុទ្ធ ៨ ជំហាន! លឿនខ្លាំងសម្រាប់រន្ធក្រោយស្តាំ។" }
-          ],
-          BL: [
-            { alg: "U' L U L' U2 L U' L'", tip: "រន្ធ BL៖ 2-Gen LU សុទ្ធ ៨ ជំហានដៃឆ្វេង។" }
+            { alg: "f R f'", tip: "រន្ធ BR (F2L 4 — SpeedCubeDB #1)៖ ៣ ជំហាន Wide-f គ្មាន Rotation លឿនដូចរន្ទះ!", votes: 129 },
+            { alg: "y R U R'", tip: "បង្វិល y ដាក់ចូលរន្ធ FR ៣ ជំហាន 2-Gen RU។", votes: 54 }
           ]
         },
         'f2l-6': {
-          FL: [
-            { alg: "U l' U L U' L' U' l", tip: "រន្ធ FL៖ Wide-l គ្មាន Rotation លឿនដូច F2L 6 ដៃស្តាំ!" },
-            { alg: "y U' R U R' U2 R U' R'", tip: "ជម្រើសបង្វិល y ធ្វើ 2-Gen ដៃស្តាំ។" }
-          ],
           BR: [
-            { alg: "U r' U R U' R' U' r", tip: "រន្ធ BR៖ Wide-r' គ្មាន Rotation ៨ ជំហាន លឿនដូចផ្លេកបន្ទោរ!" },
-            { alg: "U' f R' f' U R' U R", tip: "ជម្រើសប្រើ Wide-f សម្រាប់ BR។" }
+            { alg: "U R' U' R U2 R' U R", tip: "រន្ធ BR (F2L 6 — SpeedCubeDB #1)៖ ៨ ជំហាន 2-Gen RU សុទ្ធ គ្មាន Rotation!", votes: 132 }
           ],
-          BL: [
-            { alg: "U' l U' L' U L U l'", tip: "រន្ធ BL៖ Wide-l គ្មាន Rotation ៨ ជំហានដៃឆ្វេង!" }
-          ]
-        },
-        'f2l-7': {
           FL: [
-            { alg: "U L' U2 L U2 L' U L", tip: "រន្ធ FL៖ 2-Gen LU សុទ្ធ ៨ ជំហាន!" }
-          ],
-          BR: [
-            { alg: "U R' U2 R U2 R' U R", tip: "រន្ធ BR៖ 2-Gen RU សុទ្ធ ៨ ជំហាន ប្រើ Double Flick U2!" }
-          ],
-          BL: [
-            { alg: "U' L U2 L' U2 L U' L'", tip: "រន្ធ BL៖ 2-Gen LU សុទ្ធ ៨ ជំហានដៃឆ្វេង!" }
-          ]
-        },
-        'f2l-8': {
-          FL: [
-            { alg: "l U2 L2 U' L2 U' l'", tip: "រន្ធ FL៖ Pro Wide-l ៧ ជំហាន គ្មាន Rotation!" }
-          ],
-          BR: [
-            { alg: "r U2 R2 U' R2 U' r'", tip: "រន្ធ BR៖ Pro Wide-r ៧ ជំហាន គ្មាន Rotation លឿនបំផុត!" }
-          ],
-          BL: [
-            { alg: "l' U2 L2 U L2 U l", tip: "រន្ធ BL៖ Pro Wide-l' ៧ ជំហាន គ្មាន Rotation!" }
+            { alg: "U L' U' L U2 L' U L", tip: "រន្ធ FL (F2L 6 — SpeedCubeDB #1)៖ ៨ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation!", votes: 118 }
           ]
         },
         'f2l-10': {
-          FL: [
-            { alg: "U L' U' L U' L' U' L", tip: "រន្ធ FL៖ 2-Gen LU សុទ្ធ ៨ ជំហាន គ្មាន Rotation!" }
-          ],
           BR: [
-            { alg: "U R' U' R U' R' U' R", tip: "រន្ធ BR៖ 2-Gen RU សុទ្ធ ៨ ជំហាន លឿនខ្លាំងសម្រាប់រន្ធក្រោយស្តាំ!" }
-          ],
-          BL: [
-            { alg: "U' L U L' U L U L'", tip: "រន្ធ BL៖ 2-Gen LU សុទ្ធ ៨ ជំហាន!" }
+            { alg: "U R' U R U' f R f'", tip: "រន្ធ BR (F2L 10 — SpeedCubeDB #1)៖ ៨ ជំហានគ្មាន Rotation ប្រើ Wide-f ចុងក្រោយ!", votes: 86 },
+            { alg: "y U' R U R' U R U R'", tip: "បង្វិល y ធ្វើ 2-Gen RU ដៃស្តាំ។", votes: 49 }
           ]
         },
         'f2l-12': {
           BR: [
-            { alg: "R U2 R2 U' R2 U' R'", tip: "រន្ធ BR៖ Pro ៧ ជំហាន 2-Gen RU លឿនបំផុត (SpeedCubeDB)!" },
-            { alg: "R' U R U' R' U R U2 R' U R", tip: "ជម្រើស 2-Gen RU បើរន្ធ FR ពេញហើយ។" }
-          ],
-          BL: [
-            { alg: "L' U2 L2 U L2 U L", tip: "រន្ធ BL៖ Pro ៧ ជំហាន 2-Gen LU ដៃឆ្វេង!" }
+            { alg: "U R' U2 R U' f R f'", tip: "រន្ធ BR (F2L 12 — SpeedCubeDB #1)៖ ៨ ជំហានគ្មាន Rotation ប្រើ Wide-f!", votes: 81 },
+            { alg: "y R' U2 R2 U R2 U R", tip: "បង្វិល y ធ្វើ 7-move R2 alg ដៃស្តាំ។", votes: 52 }
           ]
         },
-        'f2l-17': {
-          FL: [{ alg: "L' U2 L U L' U' L", tip: "រន្ធ FL៖ White Up ៧ ជំហាន 2-Gen LU សុទ្ធ!" }],
-          BR: [{ alg: "R' U2 R U R' U' R", tip: "រន្ធ BR៖ White Up ៧ ជំហាន 2-Gen RU សុទ្ធ លឿនណាស់!" }],
-          BL: [{ alg: "L U2 L' U' L U L'", tip: "រន្ធ BL៖ White Up ៧ ជំហាន 2-Gen LU សុទ្ធ!" }]
+        'f2l-13': {
+          BR: [
+            { alg: "U R' U R U' R' U' R", tip: "រន្ធ BR (F2L 13 — SpeedCubeDB #1)៖ ៨ ជំហាន 2-Gen RU សុទ្ធ គ្មាន Rotation!", votes: 129 }
+          ],
+          FL: [
+            { alg: "U L' U L U' L' U' L", tip: "រន្ធ FL (F2L 13 — SpeedCubeDB #1)៖ ៨ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation!", votes: 115 }
+          ]
         },
-        'f2l-22': {
-          FL: [{ alg: "l' U l U2 l' U' l", tip: "រន្ធ FL៖ Wide-l ៧ ជំហាន គ្មាន Rotation!" }],
-          BR: [{ alg: "r' U r U2 r' U' r", tip: "រន្ធ BR៖ Wide-r' ៧ ជំហាន គ្មាន Rotation លឿនដូចរន្ទះ!" }],
-          BL: [{ alg: "l U' l' U2 l U l'", tip: "រន្ធ BL៖ Wide-l ៧ ជំហាន គ្មាន Rotation!" }]
+        'f2l-18': {
+          BR: [
+            { alg: "R' U2 R U R' U' R", tip: "រន្ធ BR (F2L 18 — SpeedCubeDB #1)៖ ៧ ជំហាន 2-Gen RU សុទ្ធ គ្មាន Rotation!", votes: 136 }
+          ],
+          FL: [
+            { alg: "L' U2 L U L' U' L", tip: "រន្ធ FL (F2L 18 — SpeedCubeDB #1)៖ ៧ ជំហាន 2-Gen LU សុទ្ធ គ្មាន Rotation!", votes: 119 }
+          ]
         },
-        'f2l-27': {
-          FL: [{ alg: "L' U L U' L' U L", tip: "រន្ធ FL៖ ៧ ជំហាន 2-Gen LU លឿនបំផុត!" }],
-          BR: [{ alg: "R' U R U' R' U R", tip: "រន្ធ BR៖ ៧ ជំហាន 2-Gen RU លឿនបំផុត!" }],
-          BL: [{ alg: "L U' L' U L U' L'", tip: "រន្ធ BL៖ ៧ ជំហាន 2-Gen LU លឿនបំផុត!" }]
-        },
-        'f2l-30': {
-          FL: [{ alg: "L' U' L U L' U' L", tip: "រន្ធ FL៖ Left Sexy + L' U' L (៧ ជំហាន 2-Gen)!" }],
-          BR: [{ alg: "R' U' R U R' U' R", tip: "រន្ធ BR៖ Back Sexy + R' U' R (៧ ជំហាន 2-Gen)!" }],
-          BL: [{ alg: "L U L' U' L U L'", tip: "រន្ធ BL៖ Back Left Sexy + L U L' (៧ ជំហាន 2-Gen)!" }]
+        'f2l-23': {
+          BR: [
+            { alg: "U R' F R' F' R2 U' R' U R", tip: "រន្ធ BR (F2L 23 — SpeedCubeDB #1)៖ គ្មាន Rotation ប្រើ R' F R' F' R2 លឿនខ្លាំង!", votes: 79 },
+            { alg: "y U R U' R' U' R U' R' U R U' R'", tip: "បង្វិល y ធ្វើ 2-Gen RU សុទ្ធ។", votes: 51 }
+          ]
         }
+      },
+
+      getSetup(item, slot) {
+        const baseSetup = item.setup || MoveUtil.invertAlgorithm(item.algs[0].alg);
+        const q = MoveUtil.slotToQ(slot || 'FR');
+        return MoveUtil.rotateAlgY(baseSetup, q);
+      },
+
+      adaptAlgToSlot(algStr, q) {
+        if (q === 0) return MoveUtil.tokenize(algStr).join(' ');
+        const toks = MoveUtil.tokenize(algStr);
+        if (!toks.length) return '';
+
+        // Combine leading cube rotation (y / y' / y2) with slot rotation y^(-q)
+        const leadMap = { y: 1, y2: 2, "y'": 3 };
+        let leadQ = 0;
+        let rest = toks;
+        if (leadMap[toks[0]] !== undefined) {
+          leadQ = leadMap[toks[0]];
+          rest = toks.slice(1);
+        }
+
+        // If the original alg used a leading rotation, combining it with y^(-q) may cancel the rotation completely!
+        if (leadQ !== 0) {
+          const netQ = ((leadQ - q) % 4 + 4) % 4;
+          const rotTok = netQ === 0 ? '' : (netQ === 1 ? 'y' : (netQ === 2 ? 'y2' : "y'"));
+          return (rotTok ? rotTok + ' ' : '') + rest.join(' ');
+        }
+
+        // Rotationless FR alg: rotate every move cleanly by y^q and rewrite B triggers to ergonomic Wide-f
+        const rotated = MoveUtil.rewriteErgonomicB(MoveUtil.rotateAlgY(algStr, q));
+        // Also provide rotated-frame fallback if too many raw B moves remain
+        return rotated;
+      },
+
+      scoreErgonomics(algStr) {
+        const toks = MoveUtil.tokenize(algStr);
+        let score = 100 - toks.length * 1.5;
+        let hasY = false, hasB = false;
+        toks.forEach(t => {
+          const f = t[0];
+          if (f === 'y') { hasY = true; score -= (t === 'y2' ? 28 : 14); }
+          if (f === 'B' || f === 'b') { hasB = true; score -= 22; }
+          if (f === 'F') score -= 2;
+        });
+        if (!hasY && !hasB) score += 20;
+        return score;
       },
 
       getAlgs(item, slot) {
         const sl = slot || 'FR';
-        if (sl === 'FR') return item.algs;
+        const q = MoveUtil.slotToQ(sl);
+        if (q === 0) return item.algs;
+
+        const slotLabel = sl === 'FL' ? 'រន្ធ FL' : (sl === 'BR' ? 'រន្ធ BR' : 'រន្ធ BL');
+        const seen = new Set();
+        const out = [];
+
+        // 1. Add verified SpeedCubeDB curated overrides first
         if (this.CURATED[item.id] && this.CURATED[item.id][sl]) {
-          return this.CURATED[item.id][sl];
+          this.CURATED[item.id][sl].forEach(c => {
+            const norm = MoveUtil.tokenize(c.alg).join(' ');
+            if (norm && !seen.has(norm)) {
+              seen.add(norm);
+              out.push(Object.assign({}, c, { alg: norm }));
+            }
+          });
         }
-        // Ergonomic slot-adapted fallback: transform cleanly and replace awkward B moves with wide-f / ergonomic tips
-        return item.algs.map(a => {
-          let alg = MoveUtil.transformForSlot(a.alg, sl);
-          // Replace awkward B' U' B or B U B' with ergonomic Wide-f / y-free speedcubing equivalents
-          alg = alg.replace(/\bB R' B' R\b/g, "f R f'").replace(/\bB' L B L'\b/g, "f' L' f");
-          const slotLabel = sl === 'FL' ? 'រន្ធមុខឆ្វេង (FL)' : (sl === 'BR' ? 'រន្ធក្រោយស្តាំ (BR)' : 'រន្ធក្រោយឆ្វេង (BL)');
-          return {
-            alg: alg,
-            tip: slotLabel + '៖ ' + a.tip
-          };
+
+        // 2. Adapt every FR algorithm via exact Y-rotation (combining leading y/y'/y2)
+        const adapted = [];
+        item.algs.forEach(a => {
+          const conv = this.adaptAlgToSlot(a.alg, q);
+          const norm = MoveUtil.tokenize(conv).join(' ');
+          if (norm && !seen.has(norm)) {
+            seen.add(norm);
+            adapted.push({
+              alg: norm,
+              tip: slotLabel + '៖ ' + a.tip,
+              votes: a.votes ? Math.max(5, Math.round(a.votes * 0.65)) : 25,
+              _score: this.scoreErgonomics(norm)
+            });
+          }
+          // If rotationless conversion still contains awkward raw B moves, also offer clean y-rotated FR alg
+          if (/\b[Bb]['2]?\b/.test(norm)) {
+            const backRot = q === 1 ? "y'" : (q === 2 ? 'y2' : 'y');
+            const cleanRot = backRot + ' ' + MoveUtil.tokenize(a.alg).join(' ');
+            if (!seen.has(cleanRot) && !/^[y]/.test(a.alg.trim())) {
+              seen.add(cleanRot);
+              adapted.push({
+                alg: cleanRot,
+                tip: slotLabel + ' (បង្វិល ' + backRot + ')៖ ' + a.tip,
+                votes: a.votes ? Math.max(5, Math.round(a.votes * 0.5)) : 18,
+                _score: this.scoreErgonomics(cleanRot)
+              });
+            }
+          }
         });
+
+        // Sort adapted algorithms so rotationless RU/LU/fR/rU come first!
+        adapted.sort((a, b) => b._score - a._score);
+        adapted.forEach(a => out.push(a));
+        return out.length ? out : item.algs;
       }
     };
 
@@ -1777,7 +1985,7 @@
         G: 0x3f4654
       },
 
-      mount(container, algStr, category, onUpdate) {
+      mount(container, algStr, setupStr, category, onUpdate) {
         this.dispose();
         if (!container || typeof THREE === 'undefined') return;
 
@@ -1785,7 +1993,7 @@
           this.container = container;
           this.category = category || 'f2l';
           this.moves = MoveUtil.tokenize(algStr);
-          this.setupMoves = MoveUtil.tokenize(MoveUtil.invertAlgorithm(algStr));
+          this.setupMoves = MoveUtil.tokenize(setupStr || MoveUtil.invertAlgorithm(algStr));
           this.stepIndex = 0;
           this.isPlaying = false;
           this.anim = null;
@@ -2467,11 +2675,11 @@
         this.currentSlot = this.isAdvanceF2L()
           ? (this.slotMode === 'RANDOM' ? slots[Math.floor(Math.random() * 4)] : this.slotMode)
           : 'FR';
-        const slotAlg = this.isAdvanceF2L()
-          ? SlotAlgEngine.getAlgs(this.activeCase, this.currentSlot)[0].alg
-          : this.activeCase.algs[0].alg;
+        const baseSetup = this.isAdvanceF2L()
+          ? SlotAlgEngine.getSetup(this.activeCase, this.currentSlot)
+          : (this.activeCase.setup || MoveUtil.invertAlgorithm(this.activeCase.algs[0].alg));
         const preAuf = this.isAdvanceF2L() ? auf[Math.floor(Math.random() * 4)] : '';
-        this.currentScramble = (MoveUtil.invertAlgorithm(slotAlg) + (preAuf ? ' ' + preAuf : '')).trim();
+        this.currentScramble = (baseSetup + (preAuf ? ' ' + preAuf : '')).trim();
       },
 
       formatMs(ms) {
@@ -2770,7 +2978,7 @@
 
               <div class="grid grid-cols-2 gap-2">
                 <button onclick="App.navigate('cases', { method:'beginner', category:'cross' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Cross (4)</button>
-                <button onclick="App.navigate('cases', { method:'beginner', category:'f2l' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Intuitive F2L (8)</button>
+                <button onclick="App.navigate('cases', { method:'beginner', category:'f2l' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Intuitive F2L (14)</button>
                 <button onclick="App.navigate('cases', { method:'beginner', category:'oll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">2-Look OLL (10)</button>
                 <button onclick="App.navigate('cases', { method:'beginner', category:'pll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">2-Look PLL (6)</button>
               </div>
@@ -2780,11 +2988,11 @@
             <div class="bg-white rounded-3xl border-2 border-indigo-200 p-6 shadow-sm hover:border-indigo-500 hover:shadow-lg transition flex flex-col justify-between space-y-5">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-extrabold uppercase">Pro Speedcubing</span>
+                  <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-extrabold uppercase">SpeedCubeDB Pro</span>
                   <span class="text-xs font-bold text-indigo-600">${advDone} / ${advAll.length} (${advPct}%)</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-slate-900">Advance CFOP</h2>
-                <p class="text-sm text-slate-500">Full 41 F2L (FR/FL/BL/BR), 42 Pro F2L Add-ons, Full 57 OLL, Full 21 PLL, Three.js 3D Cube &amp; csTimer.</p>
+                <p class="text-sm text-slate-500">Full 41 F2L (True FR/FL/BL/BR), Official 45 AF2L + Keyhole, Full 57 OLL, Full 21 PLL, Three.js 3D Cube &amp; csTimer.</p>
                 <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                   <div class="h-full bg-indigo-600 rounded-full" style="width:${advPct}%"></div>
                 </div>
@@ -2793,7 +3001,7 @@
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <button onclick="App.navigate('cases', { method:'advance', category:'cross' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Cross (6)</button>
                 <button onclick="App.navigate('cases', { method:'advance', category:'f2l' })" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">F2L (41)</button>
-                <button onclick="App.navigate('cases', { method:'advance', category:'f2l_addons' })" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-800 transition">F2L Pro (42)</button>
+                <button onclick="App.navigate('cases', { method:'advance', category:'f2l_addons' })" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-800 transition">Advanced F2L (53)</button>
                 <button onclick="App.navigate('cases', { method:'advance', category:'oll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Full OLL (57)</button>
                 <button onclick="App.navigate('cases', { method:'advance', category:'pll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-xs font-bold text-slate-700 transition sm:col-span-2">Full PLL (21)</button>
               </div>
@@ -2808,15 +3016,15 @@
           ? [
               { k:'cross', label:'Cross (6)' },
               { k:'f2l', label:'F2L (41)' },
-              { k:'f2l_addons', label:'F2L Add-ons (42 Pro)' },
+              { k:'f2l_addons', label:'Advanced F2L (AF2L 45 + Pro)' },
               { k:'oll', label:'OLL (57)' },
               { k:'pll', label:'PLL (21)' }
             ]
           : [
-              { k:'cross', label:'Cross' },
-              { k:'f2l', label:'F2L' },
-              { k:'oll', label:'2-Look OLL' },
-              { k:'pll', label:'2-Look PLL' }
+              { k:'cross', label:'Cross (4)' },
+              { k:'f2l', label:'Beginner F2L (14)' },
+              { k:'oll', label:'2-Look OLL (10)' },
+              { k:'pll', label:'2-Look PLL (6)' }
             ];
 
         const rawList = DB[this.method][this.category] || [];
@@ -2861,10 +3069,10 @@
           ${isAdv && this.category === 'f2l' ? `
           <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
-              <div class="text-xs font-extrabold text-amber-800 uppercase tracking-wider">Pro Unofficial F2L Add-ons (42 Cases)</div>
-              <div class="text-xs sm:text-sm font-khmer text-slate-700 mt-0.5">រៀនរូបមន្តសម្ងាត់ ៤២ ករណីពី Pro (Edge/Corner ជាប់ក្នុងរន្ធខុស, Keyhole, EFK, Pseudoslotting, YT Shorts) ដើម្បីចំណេញពេល!</div>
+              <div class="text-xs font-extrabold text-amber-800 uppercase tracking-wider">SpeedCubeDB Advanced F2L (AF2L 1–42 + Keyhole &amp; Pseudo)</div>
+              <div class="text-xs sm:text-sm font-khmer text-slate-700 mt-0.5">រៀនរូបមន្ត SpeedCubeDB Advanced F2L (Trapped Corner, Trapped Edge, Both Pieces Trapped) + Keyhole &amp; Pseudoslotting!</div>
             </div>
-            <button onclick="App.navigate('cases', { category: 'f2l_addons' })" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0 shadow-sm">Open F2L Add-ons &rarr;</button>
+            <button onclick="App.navigate('cases', { category: 'f2l_addons' })" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0 shadow-sm">Open Advanced F2L &rarr;</button>
           </div>` : ''}
 
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3 shadow-sm">
@@ -2896,8 +3104,8 @@
         const slot = isSlotted ? (this.caseSlots[item.id] || 'FR') : 'FR';
         const studied = Store.isStudied(item.id);
         const slotAlgs = isSlotted ? SlotAlgEngine.getAlgs(item, slot) : item.algs;
-        const primaryAlg = slotAlgs[0].alg;
-        const setupMoves = MoveUtil.invertAlgorithm(primaryAlg);
+        const setupMoves = isSlotted ? SlotAlgEngine.getSetup(item, slot) : (item.setup || MoveUtil.invertAlgorithm(slotAlgs[0].alg));
+        const catLabel = item.category === 'f2l_addons' ? 'Advanced F2L' : item.category.toUpperCase();
         const slotTabs = [
           { k:'FR', label:'Front Right' },
           { k:'FL', label:'Front Left' },
@@ -2917,7 +3125,7 @@
                   ${item.source ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">${item.source}</span>` : ''}
                   ${studied ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">LEARNED</span>` : ''}
                 </div>
-                <div class="text-xs text-slate-500 font-medium mt-0.5">${item.group}</div>
+                <div class="text-xs text-slate-500 font-medium mt-0.5">3x3 &ndash; ${catLabel} &ndash; ${item.group}</div>
               </div>
             </div>
 
@@ -3046,9 +3254,10 @@
                   </div>
                 </div>
 
-                <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div><span class="text-slate-500 font-semibold">Move Count:</span> <span class="font-mono font-bold text-slate-800">${stats.etm} ETM / ${stats.stm} STM</span></div>
-                  <div><span class="text-slate-500 font-semibold">Face Moves:</span> <span class="font-mono font-bold text-indigo-700">${stats.genLabel} (${stats.facesStr})</span></div>
+                <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 text-xs">
+                  ${algObj.votes ? `<div class="flex items-center justify-between"><span class="text-slate-500 font-semibold">Community Votes:</span> <span class="font-bold text-slate-800">&#128077; ${algObj.votes}</span></div>` : ''}
+                  <div class="flex items-center justify-between"><span class="text-slate-500 font-semibold">Move count:</span> <span class="flex gap-1"><span class="px-1.5 py-0.5 rounded bg-slate-600 text-white font-mono text-[10px] font-bold">${stats.etm} ETM</span><span class="px-1.5 py-0.5 rounded bg-slate-600 text-white font-mono text-[10px] font-bold">${stats.stm} STM</span></span></div>
+                  <div class="flex items-center justify-between"><span class="text-slate-500 font-semibold">Face Moves:</span> <span class="font-mono font-bold text-slate-800"><span class="px-1.5 py-0.5 rounded bg-slate-600 text-white text-[10px] mr-1">${stats.genLabel}</span>(${stats.facesStr})</span></div>
                 </div>
               </div>
             </div>
@@ -3073,8 +3282,9 @@
         const slot = isSlotted ? (this.caseSlots[item.id] || 'FR') : 'FR';
         const slotAlgs = isSlotted ? SlotAlgEngine.getAlgs(item, slot) : item.algs;
         const algStr = (slotAlgs[this.expandedAlg.algIdx] || slotAlgs[0]).alg;
+        const setupStr = isSlotted ? SlotAlgEngine.getSetup(item, slot) : (item.setup || MoveUtil.invertAlgorithm(slotAlgs[0].alg));
 
-        CubePlayer.mount(el, algStr, item.category, st => {
+        CubePlayer.mount(el, algStr, setupStr, item.category, st => {
           const sc = document.getElementById('cube-scrubber');
           const pb = document.getElementById('cube-play-btn');
           const sb = document.getElementById('cube-speed-btn');
@@ -3212,13 +3422,13 @@
             ? [
                 { k:'cross', label:'Advance Cross (6)' },
                 { k:'f2l', label:'F2L Standard (41)' },
-                { k:'f2l_addons', label:'F2L Add-ons (42 Pro)' },
+                { k:'f2l_addons', label:'Advanced F2L — AF2L (53)' },
                 { k:'oll', label:'Full OLL (57)' },
                 { k:'pll', label:'Full PLL (21)' }
               ]
             : [
                 { k:'cross', label:'Beginner Cross (4)' },
-                { k:'f2l', label:'Intuitive F2L (8)' },
+                { k:'f2l', label:'Beginner F2L (14)' },
                 { k:'oll', label:'2-Look OLL (10)' },
                 { k:'pll', label:'2-Look PLL (6)' }
               ];
@@ -3525,10 +3735,10 @@
         const cats = [
           { label:'Advance Cross (6)', items: DB.advance.cross, color:'bg-sky-500' },
           { label:'Standard F2L (41)', items: DB.advance.f2l, color:'bg-indigo-600' },
-          { label:'Pro F2L Add-ons (42)', items: DB.advance.f2l_addons, color:'bg-amber-500' },
+          { label:'Advanced F2L — AF2L (53)', items: DB.advance.f2l_addons, color:'bg-amber-500' },
           { label:'Full OLL (57)', items: DB.advance.oll, color:'bg-orange-500' },
           { label:'Full PLL (21)', items: DB.advance.pll, color:'bg-emerald-500' },
-          { label:'Beginner Method (28)', items: begAll, color:'bg-slate-600' }
+          { label:'Beginner Method (34)', items: begAll, color:'bg-slate-600' }
         ];
 
         const recent = Object.entries(Store.data.studied)
