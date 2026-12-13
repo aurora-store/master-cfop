@@ -130,7 +130,7 @@
   <footer class="border-t border-slate-200 bg-white mt-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <div><strong>CFOP Master 3x3</strong> &mdash; Exact 54-Sticker Dynamic Logos &amp; Khmer Tips (<span class="font-khmer">គន្លឹះភាសាខ្មែរ</span>)</div>
-      <div>100% Local Storage &bull; Three.js WebGL 3D Visualizer</div>
+      <div>Supabase Cloud Sync &bull; Three.js WebGL 3D Visualizer</div>
     </div>
   </footer>
 
@@ -1887,19 +1887,18 @@
        6. LOCAL STORAGE & SUPABASE CLOUD SYNC + AUTO-LOGIN STORE
        ========================================================================= */
     const DEFAULT_SUPABASE_URL = 'https://fyohkjdshhwgqucnwtxh.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_gKdRnKoY1U1OKpkijkDkWw_Jeaajj6E';
 
     const Store = {
       KEY: 'cfop_master_3x3_v2',
-      CFG_KEY: 'cfop_master_supabase_cfg',
       client: null,
       user: null,
       syncStatus: 'offline', // 'offline' | 'syncing' | 'synced' | 'error'
       syncTimer: null,
       authMode: 'signin', // 'signin' | 'signup' | 'forgot'
-      showConfig: false,
       config: {
         url: DEFAULT_SUPABASE_URL,
-        anonKey: ''
+        anonKey: DEFAULT_SUPABASE_KEY
       },
       data: {
         studied: {},
@@ -1922,16 +1921,6 @@
             if (!Array.isArray(this.data.solves)) this.data.solves = [];
             if (!this.data.customVideos) this.data.customVideos = {};
           }
-          const cfgRaw = localStorage.getItem(this.CFG_KEY);
-          if (cfgRaw) {
-            const c = JSON.parse(cfgRaw);
-            if (c) {
-              this.config = {
-                url: (c.url || DEFAULT_SUPABASE_URL).trim(),
-                anonKey: (c.anonKey || '').trim()
-              };
-            }
-          }
         } catch (e) {
           this.data = { studied: {}, solves: [], plan: null, customVideos: {}, updatedAt: 0 };
         }
@@ -1945,17 +1934,6 @@
         if (!skipCloud && this.client && this.user) {
           this.scheduleCloudPush();
         }
-      },
-
-      saveConfig(url, anonKey) {
-        this.config = {
-          url: (url || DEFAULT_SUPABASE_URL).trim(),
-          anonKey: (anonKey || '').trim()
-        };
-        try {
-          localStorage.setItem(this.CFG_KEY, JSON.stringify(this.config));
-        } catch (e) {}
-        this.initSupabase();
       },
 
       getDisplayName() {
@@ -2097,10 +2075,9 @@
       },
 
       async signUp(email, password, displayName) {
+        if (!this.client) await this.initSupabase();
         if (!this.client) {
-          App.toast('សូមដាក់ Supabase Anon Key ជាមុនសិន!', 'slate');
-          this.showConfig = true;
-          App.render();
+          App.toast('មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យអ៊ីនធឺណិតរបស់បង!', 'slate');
           return;
         }
         const { data, error } = await this.client.auth.signUp({
@@ -2132,10 +2109,9 @@
       },
 
       async signIn(email, password) {
+        if (!this.client) await this.initSupabase();
         if (!this.client) {
-          App.toast('សូមដាក់ Supabase Anon Key ជាមុនសិន!', 'slate');
-          this.showConfig = true;
-          App.render();
+          App.toast('មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យអ៊ីនធឺណិតរបស់បង!', 'slate');
           return;
         }
         const { data, error } = await this.client.auth.signInWithPassword({ email, password });
@@ -2150,8 +2126,9 @@
       },
 
       async resetPassword(email) {
+        if (!this.client) await this.initSupabase();
         if (!this.client) {
-          App.toast('សូមដាក់ Supabase Anon Key ជាមុនសិន!', 'slate');
+          App.toast('មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យអ៊ីនធឺណិតរបស់បង!', 'slate');
           return;
         }
         const { error } = await this.client.auth.resetPasswordForEmail(email);
@@ -3217,8 +3194,9 @@
       async joinRoomByCode(codeInput, passwordInput, playerNameInput) {
         const code = (codeInput || '').trim().toUpperCase();
         if (!code) { App.toast('សូមបញ្ចូលលេខកូដបន្ទប់ (Room Code)!', 'slate'); return; }
+        if (!Store.client) await Store.initSupabase();
         if (!Store.client) {
-          App.toast('ត្រូវភ្ជាប់ Supabase Anon Key ជាមុនសិនដើម្បី Join បន្ទប់ Online!', 'slate');
+          App.toast('មិនអាចភ្ជាប់ទៅ Battle Server បានទេ សូមពិនិត្យអ៊ីនធឺណិតរបស់បង!', 'slate');
           return;
         }
         try {
@@ -4792,17 +4770,16 @@
       },
 
       /* =======================================================================
-         AUTH VIEW (SIGN IN / SIGN UP + AUTO-LOGIN + SUPABASE CLOUD CONFIG)
+         AUTH VIEW (SIGN IN / SIGN UP + AUTO-LOGIN + CLOUD SYNC)
          ======================================================================= */
       renderAuthView() {
-        const hasKey = !!(Store.config.url && Store.config.anonKey);
         const user = Store.user;
 
         return `
         <div class="animate-fade max-w-lg mx-auto space-y-5">
           <div class="text-center">
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">☁️ Account &amp; Cloud Sync</h1>
-            <p class="text-xs sm:text-sm text-slate-500 font-khmer mt-1">ចុះឈ្មោះ ឬចូលគណនីដើម្បី Auto-Login និងរក្សាទុកទិន្នន័យលើ Supabase + លេង Battle Online!</p>
+            <p class="text-xs sm:text-sm text-slate-500 font-khmer mt-1">ចុះឈ្មោះ ឬចូលគណនីដើម្បី Auto-Login និងរក្សាទុកទិន្នន័យលើ Cloud + លេង Battle Online!</p>
           </div>
 
           ${user ? `
@@ -4820,7 +4797,7 @@
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5 pt-2">
-                <button onclick="Store.pushToCloud().then(()=>App.toast('Synced to Supabase!','emerald'))" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">↻ Sync Now</button>
+                <button onclick="Store.pushToCloud().then(()=>App.toast('Synced to Cloud!','emerald'))" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">↻ Sync Now</button>
                 <button onclick="Store.signOut()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 text-xs font-bold">Sign Out</button>
               </div>
             </div>
@@ -4868,22 +4845,6 @@
               `}
             </div>
           `}
-
-          <!-- Supabase Connection Settings -->
-          <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="font-bold text-sm">⚙️ Supabase Connection ${hasKey ? '<span class="text-emerald-400 text-xs ml-1">● Ready</span>' : '<span class="text-amber-400 text-xs ml-1">● Paste Anon Key</span>'}</div>
-              <button onclick="Store.showConfig=!Store.showConfig;App.render()" class="text-xs text-indigo-300 font-bold hover:underline">${(!hasKey || Store.showConfig) ? 'Hide' : 'Edit Keys'}</button>
-            </div>
-            ${(!hasKey || Store.showConfig) ? `
-              <p class="text-[11px] text-slate-300 font-khmer">Project URL ត្រូវបានដាក់ស្រាប់ហើយ។ សូម Copy <strong>anon / publishable key</strong> ពី Supabase ➔ Project Settings ➔ API Keys មក Paste ខាងក្រោម (កុំដាក់ Database Password)៖</p>
-              <form onsubmit="event.preventDefault();Store.saveConfig(document.getElementById('sb-url').value,document.getElementById('sb-key').value);App.toast('Saved Supabase Config!','emerald');App.render()" class="space-y-2.5">
-                <input id="sb-url" type="url" value="${Store.config.url}" required class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-mono text-white" placeholder="https://xxxx.supabase.co" />
-                <input id="sb-key" type="password" value="${Store.config.anonKey}" required class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-mono text-white" placeholder="Paste Supabase anon / publishable key (eyJ... or sb_publishable_...)" />
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Save &amp; Connect Supabase</button>
-              </form>
-            ` : ''}
-          </div>
         </div>`;
       },
 
@@ -4913,7 +4874,7 @@
             </div>
             <div class="flex items-center gap-2">
               <span class="px-3 py-1.5 rounded-xl text-xs font-bold ${isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
-                ${isOnline ? '● Supabase Realtime Online' : '● Local / Bot Mode (Add Anon Key for Online)'}
+                ${isOnline ? '● Live Battle Online' : '● Local / Bot Mode'}
               </span>
             </div>
           </div>
@@ -5017,7 +4978,7 @@
                       </div>
                       <button onclick="document.getElementById('join-code').value='${r.room_code}';document.getElementById('join-code').focus()" class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Select</button>
                     </div>
-                  `).join('') : `<div class="text-xs text-slate-400 text-center py-5">${isOnline ? 'No active online rooms yet. Create one!' : 'Connect Supabase Anon Key in Sign In page to see Online Rooms, or click Test vs ProBot!'}</div>`}
+                  `).join('') : `<div class="text-xs text-slate-400 text-center py-5">No active online rooms yet. Create one or click Test vs ProBot!</div>`}
                 </div>
               </div>
             </div>
