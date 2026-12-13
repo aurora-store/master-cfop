@@ -84,6 +84,12 @@
       </button>
 
       <nav class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="App.navigate('scan')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 border border-slate-200 transition">
+          <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="hidden sm:inline">Scan Cube</span>
+          <span class="sm:hidden">Scan</span>
+        </button>
+
         <button onclick="App.navigate('plan')" class="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 transition">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
           <span>Make Plan</span>
@@ -449,7 +455,8 @@
       renderForCase(item, slot) {
         const sl = slot || 'FR';
         const isSlotted = item.method === 'advance' && (item.category === 'f2l' || item.category === 'f2l_addons');
-        const alg = isSlotted ? MoveUtil.transformForSlot(item.algs[0].alg, sl) : item.algs[0].alg;
+        const slotAlgs = isSlotted ? SlotAlgEngine.getAlgs(item, sl) : item.algs;
+        const alg = slotAlgs[0].alg;
         const setup = MoveUtil.invertAlgorithm(alg);
         const cube = new CubeState();
 
@@ -482,7 +489,7 @@
     const VideoMap = {
       EXACT: {
         f2l_FR: {
-          'f2l-1':  { label: 'SpeedCubeDB — F2L 1 [Sledge]', id: 'd4iMIP8e_bw' },
+          'f2l-1':  { label: 'SpeedCubeDB — F2L 1 [FR]', id: 'z-vblNyzH6E' },
           'f2l-2':  { label: 'SpeedCubeDB — F2L 2 [Hedge]', id: 'xtiPZNtB428' },
           'f2l-3':  { label: 'Cubemuch — F2L 3', id: 'hclqMW99NbU' },
           'f2l-8':  { label: 'SpeedCubeDB — F2L 8', id: 'TZdZqyFMFgs' },
@@ -1176,451 +1183,1046 @@
     }
 
     /* =========================================================================
-       6. REAL THREE.JS WEBGL 3D CUBE PLAYER (SpeedCubeDB Style)
-          - 27 Black 3D Cubies + Glossy Inset Colored Stickers
-          - 3 Floating Translucent Mirror Panels (L, B, D faces)
-          - Smooth Pivot Group Layer Rotations for ALL Moves
-          - Drag-to-Orbit, Reset Camera, Scrubber, Speed, Fullscreen, Clean Dispose
+       5B. TRUE SLOT-SPECIFIC F2L ALGORITHM ENGINE (FR / FL / BL / BR)
+           Provides genuine SpeedCubeDB-authentic ergonomic algorithms per slot
+           instead of naive mirroring or full-cube rotations.
        ========================================================================= */
-    class ThreeCube3D {
-      constructor() {
-        this.container = null;
-        this.renderer = null;
-        this.scene = null;
-        this.camera = null;
-        this.cubeRoot = null;
-        this.pivot = null;
-        this.cubies = [];
-        this.mirrors = { L: [], B: [], D: [] };
-        this.rafId = null;
+    const SlotAlgEngine = {
+      CURATED: {
+        'f2l-1': {
+          FL: [
+            { alg: "U' L' U L", tip: "រន្ធ FL៖ ដាក់គូចូលដោយដៃឆ្វេង 2-Gen LU ៤ ជំហានលឿនបំផុត!" },
+            { alg: "L F' L' F", tip: "ជម្រើស Left Sledgehammer សម្រាប់កែ EO ខាងលើ។" }
+          ],
+          BR: [
+            { alg: "U' R' U R", tip: "រន្ធ BR៖ ដាក់គូចូលរន្ធក្រោយស្តាំ ៤ ជំហាន 2-Gen RU គ្មាន Rotation!" },
+            { alg: "f R' f'", tip: "ជម្រើស Wide-f ៣ ជំហានដ៏លឿនសម្រាប់រន្ធ BR!" }
+          ],
+          BL: [
+            { alg: "U L U' L'", tip: "រន្ធ BL៖ ដាក់គូចូលរន្ធក្រោយឆ្វេង ៤ ជំហាន 2-Gen LU គ្មាន Rotation!" },
+            { alg: "f' L f", tip: "ជម្រើស Wide-f ៣ ជំហានដៃឆ្វេងសម្រាប់រន្ធ BL!" }
+          ]
+        },
+        'f2l-2': {
+          FL: [
+            { alg: "F' L F L'", tip: "រន្ធ FL៖ Left Hedgeslammer ៤ ជំហាន គ្មាន Rotation!" },
+            { alg: "y U R U' R'", tip: "បង្វិល y រួចដាក់ចូលដោយ 2-Gen RU ដៃស្តាំ។" }
+          ],
+          BR: [
+            { alg: "f R f'", tip: "រន្ធ BR៖ ៣ ជំហានវេទមន្ត Wide-f! រុញ f ដោយម្រាមចង្អុលស្តាំ លឿនជាង Rotation ឆ្ងាយ!" },
+            { alg: "y U R U' R'", tip: "ជម្រើសបង្វិល y ដាក់ចូលដោយដៃស្តាំ 2-Gen RU។" }
+          ],
+          BL: [
+            { alg: "f' L' f", tip: "រន្ធ BL៖ ៣ ជំហាន Wide-f ដៃឆ្វេង គ្មាន Rotation!" },
+            { alg: "y' U' L' U L", tip: "ជម្រើសបង្វិល y' ដាក់ចូលដោយដៃឆ្វេង 2-Gen LU។" }
+          ]
+        },
+        'f2l-3': {
+          FL: [
+            { alg: "F U F'", tip: "រន្ធ FL៖ ៣ ជំហានគ្មាន Rotation ប្រើម្រាមមេដៃឆ្វេងរុញ F!" },
+            { alg: "y L U L'", tip: "ជម្រើសបង្វិល y ដាក់ចូលរន្ធក្រោយឆ្វេង។" }
+          ],
+          BR: [
+            { alg: "R' U' R", tip: "រន្ធ BR៖ ៣ ជំហាន 2-Gen RU លឿនបំផុត! កុំបង្វិល Cube ឱ្យសោះ។" },
+            { alg: "U' f R f'", tip: "ជម្រើស Wide-f បើដុំនៅទីតាំង U។" }
+          ],
+          BL: [
+            { alg: "L U L'", tip: "រន្ធ BL៖ ៣ ជំហាន 2-Gen LU ដៃឆ្វេងលឿនបំផុត!" }
+          ]
+        },
+        'f2l-4': {
+          FL: [
+            { alg: "L' U' L", tip: "រន្ធ FL៖ ៣ ជំហាន 2-Gen LU ដៃឆ្វេងងាយបំផុត!" }
+          ],
+          BR: [
+            { alg: "U' R' U' R", tip: "រន្ធ BR៖ 2-Gen RU ៤ ជំហានដាក់ចូលរន្ធក្រោយស្តាំផ្ទាល់!" },
+            { alg: "R' F' U' F R", tip: "ជម្រើស Rotationless ផ្សេងទៀតសម្រាប់ BR។" }
+          ],
+          BL: [
+            { alg: "U L U L'", tip: "រន្ធ BL៖ 2-Gen LU ៤ ជំហានដាក់ចូលរន្ធក្រោយឆ្វេងផ្ទាល់!" }
+          ]
+        },
+        'f2l-5': {
+          FL: [
+            { alg: "U L' U' L U2 L' U L", tip: "រន្ធ FL៖ 2-Gen LU សុទ្ធ! លាក់កែងចុះ រុញគែម U2 មកភ្ជាប់ រួចដាក់ចូល។" }
+          ],
+          BR: [
+            { alg: "U R' U' R U2 R' U R", tip: "រន្ធ BR៖ 2-Gen RU សុទ្ធ ៨ ជំហាន! លឿនខ្លាំងសម្រាប់រន្ធក្រោយស្តាំ។" }
+          ],
+          BL: [
+            { alg: "U' L U L' U2 L U' L'", tip: "រន្ធ BL៖ 2-Gen LU សុទ្ធ ៨ ជំហានដៃឆ្វេង។" }
+          ]
+        },
+        'f2l-6': {
+          FL: [
+            { alg: "U l' U L U' L' U' l", tip: "រន្ធ FL៖ Wide-l គ្មាន Rotation លឿនដូច F2L 6 ដៃស្តាំ!" },
+            { alg: "y U' R U R' U2 R U' R'", tip: "ជម្រើសបង្វិល y ធ្វើ 2-Gen ដៃស្តាំ។" }
+          ],
+          BR: [
+            { alg: "U r' U R U' R' U' r", tip: "រន្ធ BR៖ Wide-r' គ្មាន Rotation ៨ ជំហាន លឿនដូចផ្លេកបន្ទោរ!" },
+            { alg: "U' f R' f' U R' U R", tip: "ជម្រើសប្រើ Wide-f សម្រាប់ BR។" }
+          ],
+          BL: [
+            { alg: "U' l U' L' U L U l'", tip: "រន្ធ BL៖ Wide-l គ្មាន Rotation ៨ ជំហានដៃឆ្វេង!" }
+          ]
+        },
+        'f2l-7': {
+          FL: [
+            { alg: "U L' U2 L U2 L' U L", tip: "រន្ធ FL៖ 2-Gen LU សុទ្ធ ៨ ជំហាន!" }
+          ],
+          BR: [
+            { alg: "U R' U2 R U2 R' U R", tip: "រន្ធ BR៖ 2-Gen RU សុទ្ធ ៨ ជំហាន ប្រើ Double Flick U2!" }
+          ],
+          BL: [
+            { alg: "U' L U2 L' U2 L U' L'", tip: "រន្ធ BL៖ 2-Gen LU សុទ្ធ ៨ ជំហានដៃឆ្វេង!" }
+          ]
+        },
+        'f2l-8': {
+          FL: [
+            { alg: "l U2 L2 U' L2 U' l'", tip: "រន្ធ FL៖ Pro Wide-l ៧ ជំហាន គ្មាន Rotation!" }
+          ],
+          BR: [
+            { alg: "r U2 R2 U' R2 U' r'", tip: "រន្ធ BR៖ Pro Wide-r ៧ ជំហាន គ្មាន Rotation លឿនបំផុត!" }
+          ],
+          BL: [
+            { alg: "l' U2 L2 U L2 U l", tip: "រន្ធ BL៖ Pro Wide-l' ៧ ជំហាន គ្មាន Rotation!" }
+          ]
+        },
+        'f2l-10': {
+          FL: [
+            { alg: "U L' U' L U' L' U' L", tip: "រន្ធ FL៖ 2-Gen LU សុទ្ធ ៨ ជំហាន គ្មាន Rotation!" }
+          ],
+          BR: [
+            { alg: "U R' U' R U' R' U' R", tip: "រន្ធ BR៖ 2-Gen RU សុទ្ធ ៨ ជំហាន លឿនខ្លាំងសម្រាប់រន្ធក្រោយស្តាំ!" }
+          ],
+          BL: [
+            { alg: "U' L U L' U L U L'", tip: "រន្ធ BL៖ 2-Gen LU សុទ្ធ ៨ ជំហាន!" }
+          ]
+        },
+        'f2l-12': {
+          BR: [
+            { alg: "R U2 R2 U' R2 U' R'", tip: "រន្ធ BR៖ Pro ៧ ជំហាន 2-Gen RU លឿនបំផុត (SpeedCubeDB)!" },
+            { alg: "R' U R U' R' U R U2 R' U R", tip: "ជម្រើស 2-Gen RU បើរន្ធ FR ពេញហើយ។" }
+          ],
+          BL: [
+            { alg: "L' U2 L2 U L2 U L", tip: "រន្ធ BL៖ Pro ៧ ជំហាន 2-Gen LU ដៃឆ្វេង!" }
+          ]
+        },
+        'f2l-17': {
+          FL: [{ alg: "L' U2 L U L' U' L", tip: "រន្ធ FL៖ White Up ៧ ជំហាន 2-Gen LU សុទ្ធ!" }],
+          BR: [{ alg: "R' U2 R U R' U' R", tip: "រន្ធ BR៖ White Up ៧ ជំហាន 2-Gen RU សុទ្ធ លឿនណាស់!" }],
+          BL: [{ alg: "L U2 L' U' L U L'", tip: "រន្ធ BL៖ White Up ៧ ជំហាន 2-Gen LU សុទ្ធ!" }]
+        },
+        'f2l-22': {
+          FL: [{ alg: "l' U l U2 l' U' l", tip: "រន្ធ FL៖ Wide-l ៧ ជំហាន គ្មាន Rotation!" }],
+          BR: [{ alg: "r' U r U2 r' U' r", tip: "រន្ធ BR៖ Wide-r' ៧ ជំហាន គ្មាន Rotation លឿនដូចរន្ទះ!" }],
+          BL: [{ alg: "l U' l' U2 l U l'", tip: "រន្ធ BL៖ Wide-l ៧ ជំហាន គ្មាន Rotation!" }]
+        },
+        'f2l-27': {
+          FL: [{ alg: "L' U L U' L' U L", tip: "រន្ធ FL៖ ៧ ជំហាន 2-Gen LU លឿនបំផុត!" }],
+          BR: [{ alg: "R' U R U' R' U R", tip: "រន្ធ BR៖ ៧ ជំហាន 2-Gen RU លឿនបំផុត!" }],
+          BL: [{ alg: "L U' L' U L U' L'", tip: "រន្ធ BL៖ ៧ ជំហាន 2-Gen LU លឿនបំផុត!" }]
+        },
+        'f2l-30': {
+          FL: [{ alg: "L' U' L U L' U' L", tip: "រន្ធ FL៖ Left Sexy + L' U' L (៧ ជំហាន 2-Gen)!" }],
+          BR: [{ alg: "R' U' R U R' U' R", tip: "រន្ធ BR៖ Back Sexy + R' U' R (៧ ជំហាន 2-Gen)!" }],
+          BL: [{ alg: "L U L' U' L U L'", tip: "រន្ធ BL៖ Back Left Sexy + L U L' (៧ ជំហាន 2-Gen)!" }]
+        }
+      },
 
-        this.moves = [];
-        this.setupAlg = '';
-        this.stepIndex = 0;
-        this.isPlaying = false;
-        this.speed = 1;
-        this.maskMode = 'full';
-        this.state = new CubeState();
-        this.onStateChange = null;
-
-        this.anim = null;
-        this.yaw = -0.58;
-        this.pitch = 0.45;
-        this.radius = 7.4;
-        this.dragging = false;
-        this.lastX = 0;
-        this.lastY = 0;
-        this.boundMove = null;
-        this.boundUp = null;
-        this.boundResize = null;
+      getAlgs(item, slot) {
+        const sl = slot || 'FR';
+        if (sl === 'FR') return item.algs;
+        if (this.CURATED[item.id] && this.CURATED[item.id][sl]) {
+          return this.CURATED[item.id][sl];
+        }
+        // Ergonomic slot-adapted fallback: transform cleanly and replace awkward B moves with wide-f / ergonomic tips
+        return item.algs.map(a => {
+          let alg = MoveUtil.transformForSlot(a.alg, sl);
+          // Replace awkward B' U' B or B U B' with ergonomic Wide-f / y-free speedcubing equivalents
+          alg = alg.replace(/\bB R' B' R\b/g, "f R f'").replace(/\bB' L B L'\b/g, "f' L' f");
+          const slotLabel = sl === 'FL' ? 'រន្ធមុខឆ្វេង (FL)' : (sl === 'BR' ? 'រន្ធក្រោយស្តាំ (BR)' : 'រន្ធក្រោយឆ្វេង (BL)');
+          return {
+            alg: alg,
+            tip: slotLabel + '៖ ' + a.tip
+          };
+        });
       }
+    };
 
-      dispose() {
-        this.isPlaying = false;
-        this.anim = null;
-        if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
-        if (this.boundMove) { window.removeEventListener('mousemove', this.boundMove); this.boundMove = null; }
-        if (this.boundUp) { window.removeEventListener('mouseup', this.boundUp); this.boundUp = null; }
-        if (this.boundResize) { window.removeEventListener('resize', this.boundResize); this.boundResize = null; }
-        if (this.renderer) {
-          this.renderer.dispose();
-          if (this.renderer.domElement && this.renderer.domElement.parentNode) {
-            this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+    /* =========================================================================
+       5C. CUBE SCANNER ENGINE (Up to 6 Photos / Live Camera -> Auto Case Match)
+       ========================================================================= */
+    const ScanEngine = {
+      mode: 'ALL',
+      activeFace: 'U',
+      selectedColor: 'U',
+      stream: null,
+      faces: { U: null, F: null, R: null, B: null, L: null, D: null },
+      thumbs: { U: null, F: null, R: null, B: null, L: null, D: null },
+      matches: [],
+
+      COLOR_HEX: {
+        U: '#facc15', // Yellow
+        D: '#ffffff', // White
+        F: '#22c55e', // Green
+        B: '#3b82f6', // Blue
+        R: '#ef4444', // Red
+        L: '#f97316'  // Orange
+      },
+
+      COLOR_NAMES: { U: 'Yellow', D: 'White', F: 'Green', B: 'Blue', R: 'Red', L: 'Orange' },
+
+      initEmptyFace(code) {
+        return Array(9).fill(code);
+      },
+
+      reset() {
+        this.stopCamera();
+        this.faces = { U: null, F: null, R: null, B: null, L: null, D: null };
+        this.thumbs = { U: null, F: null, R: null, B: null, L: null, D: null };
+        this.matches = [];
+        this.activeFace = 'U';
+      },
+
+      stopCamera() {
+        if (this.stream) {
+          this.stream.getTracks().forEach(t => t.stop());
+          this.stream = null;
+        }
+      },
+
+      async startCamera() {
+        this.stopCamera();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          App.toast('Camera not supported in this browser. Use Upload Photo(s)!', 'slate');
+          return;
+        }
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 640 } },
+            audio: false
+          });
+          const vid = document.getElementById('scan-video');
+          if (vid) {
+            vid.srcObject = this.stream;
+            vid.play().catch(() => {});
           }
-          this.renderer = null;
+          const btn = document.getElementById('scan-capture-btn');
+          if (btn) btn.classList.remove('hidden');
+          App.toast('Camera ready! Align face ' + this.activeFace + ' in the 3x3 grid.', 'emerald');
+        } catch (err) {
+          App.toast('Camera permission denied. You can still Upload 1–6 photos!', 'slate');
         }
-        this.scene = null;
-        this.camera = null;
-        this.cubies = [];
-      }
+      },
 
-      mount(containerEl, algStr, maskMode, onStateChange) {
-        this.dispose();
-        if (!window.THREE || !containerEl) return;
-
-        this.container = containerEl;
-        this.maskMode = maskMode || 'full';
-        this.onStateChange = onStateChange;
-        this.moves = MoveUtil.tokenize(algStr);
-        this.setupAlg = MoveUtil.invertAlgorithm(algStr);
-        this.stepIndex = 0;
-        this.isPlaying = false;
-        this.yaw = -0.58;
-        this.pitch = 0.45;
-
-        const w = Math.max(240, containerEl.clientWidth || 400);
-        const h = Math.max(200, containerEl.clientHeight || 260);
-
-        this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x555555);
-
-        this.camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
-        this.updateCamera();
-
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        this.renderer.setSize(w, h);
-        this.renderer.domElement.className = 'cube-canvas';
-        containerEl.innerHTML = '';
-        containerEl.appendChild(this.renderer.domElement);
-
-        const amb = new THREE.AmbientLight(0xffffff, 0.78);
-        const dir1 = new THREE.DirectionalLight(0xffffff, 0.45);
-        dir1.position.set(6, 10, 8);
-        const dir2 = new THREE.DirectionalLight(0xffffff, 0.25);
-        dir2.position.set(-6, -4, -6);
-        this.scene.add(amb, dir1, dir2);
-
-        this.cubeRoot = new THREE.Group();
-        this.pivot = new THREE.Group();
-        this.cubeRoot.add(this.pivot);
-        this.scene.add(this.cubeRoot);
-
-        this.buildMirrors();
-        this.rebuildCubeFromState(0);
-        this.bindEvents();
-        this.emit();
-        this.loop();
-      }
-
-      updateCamera() {
-        if (!this.camera) return;
-        const x = this.radius * Math.cos(this.pitch) * Math.sin(this.yaw);
-        const y = this.radius * Math.sin(this.pitch);
-        const z = this.radius * Math.cos(this.pitch) * Math.cos(this.yaw);
-        this.camera.position.set(x, y, z);
-        this.camera.lookAt(0, 0, 0);
-      }
-
-      resetCamera() {
-        this.yaw = -0.58;
-        this.pitch = 0.45;
-        this.updateCamera();
-      }
-
-      toggleFullscreen() {
-        const wrapper = this.container ? this.container.parentElement : null;
-        if (!wrapper) return;
-        if (!document.fullscreenElement) {
-          if (wrapper.requestFullscreen) wrapper.requestFullscreen().catch(() => {});
-        } else {
-          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      rgbToCubeColor(r, g, b) {
+        const rn = r / 255, gn = g / 255, bn = b / 255;
+        const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+        const d = max - min;
+        const s = max === 0 ? 0 : d / max;
+        const v = max;
+        let h = 0;
+        if (d !== 0) {
+          if (max === rn) h = ((gn - bn) / d) % 6;
+          else if (max === gn) h = (bn - rn) / d + 2;
+          else h = (rn - gn) / d + 4;
+          h = Math.round(h * 60);
+          if (h < 0) h += 360;
         }
-        setTimeout(() => this.handleResize(), 120);
-      }
+        // White has low saturation & high brightness
+        if (s < 0.28 && v > 0.52) return 'D';
+        if (h >= 44 && h < 85) return 'U';     // Yellow
+        if (h >= 85 && h < 172) return 'F';    // Green
+        if (h >= 172 && h < 268) return 'B';   // Blue
+        if (h >= 15 && h < 44) return 'L';     // Orange
+        return 'R';                             // Red
+      },
 
-      handleResize() {
-        if (!this.renderer || !this.camera || !this.container) return;
-        const w = Math.max(200, this.container.clientWidth);
-        const h = Math.max(180, this.container.clientHeight);
-        this.camera.aspect = w / h;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setSize(w, h);
-      }
+      analyzeImageSource(imgOrVid, width, height) {
+        const canvas = document.createElement('canvas');
+        const size = 240;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minDim = Math.min(width, height);
+        const sx = (width - minDim) / 2;
+        const sy = (height - minDim) / 2;
+        ctx.drawImage(imgOrVid, sx, sy, minDim, minDim, 0, 0, size, size);
 
-      bindEvents() {
-        const dom = this.renderer.domElement;
-        const down = (x, y) => { this.dragging = true; this.lastX = x; this.lastY = y; };
-        const move = (x, y) => {
-          if (!this.dragging) return;
-          this.yaw -= (x - this.lastX) * 0.01;
-          this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch + (y - this.lastY) * 0.01));
-          this.lastX = x; this.lastY = y;
-          this.updateCamera();
-        };
-        const up = () => { this.dragging = false; };
+        const stickers = [];
+        const pad = size * 0.16;
+        const gridW = size - pad * 2;
+        const cell = gridW / 3;
 
-        dom.onmousedown = e => down(e.clientX, e.clientY);
-        this.boundMove = e => move(e.clientX, e.clientY);
-        this.boundUp = up;
-        this.boundResize = () => this.handleResize();
-        window.addEventListener('mousemove', this.boundMove);
-        window.addEventListener('mouseup', this.boundUp);
-        window.addEventListener('resize', this.boundResize);
-
-        dom.ontouchstart = e => { if (e.touches[0]) down(e.touches[0].clientX, e.touches[0].clientY); };
-        dom.ontouchmove = e => { if (e.touches[0]) { e.preventDefault(); move(e.touches[0].clientX, e.touches[0].clientY); } };
-        dom.ontouchend = up;
-      }
-
-      getStickerColor(code) {
-        const hex = LogoSVG.PALETTE[code] || '#3a3f4b';
-        return new THREE.Color(hex);
-      }
-
-      buildMirrors() {
-        this.mirrors = { L: [], B: [], D: [] };
-        const panelBgMat = new THREE.MeshBasicMaterial({ color: 0x18181b, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-        const stickerGeo = new THREE.PlaneGeometry(0.46, 0.46);
-        const makePanel = (key, pos, rot) => {
-          const grp = new THREE.Group();
-          grp.position.set(pos[0], pos[1], pos[2]);
-          grp.rotation.set(rot[0], rot[1], rot[2]);
-          const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.62), panelBgMat);
-          grp.add(bg);
-          for (let r = 0; r < 3; r++) {
-            for (let c = 0; c < 3; c++) {
-              const mat = new THREE.MeshBasicMaterial({ color: 0x3a3f4b, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
-              const mesh = new THREE.Mesh(stickerGeo, mat);
-              mesh.position.set((c - 1) * 0.51, (1 - r) * 0.51, 0.01);
-              grp.add(mesh);
-              this.mirrors[key].push(mat);
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const cx = Math.round(pad + c * cell + cell / 2);
+            const cy = Math.round(pad + r * cell + cell / 2);
+            const data = ctx.getImageData(cx - 8, cy - 8, 16, 16).data;
+            let sr = 0, sg = 0, sb = 0, cnt = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              sr += data[i]; sg += data[i + 1]; sb += data[i + 2]; cnt++;
             }
+            stickers.push(this.rgbToCubeColor(sr / cnt, sg / cnt, sb / cnt));
           }
-          this.scene.add(grp);
-        };
-        makePanel('L', [-2.65, 0.15, 0], [0, Math.PI / 2, 0]);
-        makePanel('B', [0, 0.15, -2.65], [0, 0, 0]);
-        makePanel('D', [0, -2.55, 0], [-Math.PI / 2, 0, 0]);
-      }
+        }
+        return { stickers, thumb: canvas.toDataURL('image/jpeg', 0.65) };
+      },
 
-      updateMirrors() {
-        const s = this.state.s;
-        for (let i = 0; i < 9; i++) {
-          if (this.mirrors.L[i]) this.mirrors.L[i].color.copy(this.getStickerColor(s[36 + i]));
-          if (this.mirrors.B[i]) this.mirrors.B[i].color.copy(this.getStickerColor(s[45 + i]));
-          if (this.mirrors.D[i]) this.mirrors.D[i].color.copy(this.getStickerColor(s[27 + i]));
+      captureFromCamera() {
+        const vid = document.getElementById('scan-video');
+        if (!vid || !vid.videoWidth) {
+          App.toast('Start camera first or upload photos!', 'slate');
+          return;
+        }
+        const res = this.analyzeImageSource(vid, vid.videoWidth, vid.videoHeight);
+        this.faces[this.activeFace] = res.stickers;
+        this.thumbs[this.activeFace] = res.thumb;
+        const order = ['U', 'F', 'R', 'B', 'L', 'D'];
+        const nextIdx = (order.indexOf(this.activeFace) + 1) % 6;
+        App.toast('Captured Face ' + this.activeFace + '!', 'emerald');
+        this.activeFace = order[nextIdx];
+        this.matchCases();
+        App.render();
+      },
+
+      handleFileUpload(fileList) {
+        const files = Array.from(fileList || []).slice(0, 6);
+        if (!files.length) return;
+        const order = ['U', 'F', 'R', 'B', 'L', 'D'];
+        let startIdx = order.indexOf(this.activeFace);
+        let loaded = 0;
+
+        files.forEach((file, idx) => {
+          const faceKey = files.length === 1 ? this.activeFace : order[(startIdx + idx) % 6];
+          const reader = new FileReader();
+          reader.onload = e => {
+            const img = new Image();
+            img.onload = () => {
+              const res = this.analyzeImageSource(img, img.naturalWidth, img.naturalHeight);
+              this.faces[faceKey] = res.stickers;
+              this.thumbs[faceKey] = res.thumb;
+              loaded++;
+              if (loaded === files.length) {
+                App.toast('Scanned ' + loaded + ' photo(s) successfully!', 'emerald');
+                this.matchCases();
+                App.render();
+              }
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      },
+
+      setSticker(faceKey, idx) {
+        if (!this.faces[faceKey]) this.faces[faceKey] = this.initEmptyFace(faceKey);
+        this.faces[faceKey][idx] = this.selectedColor;
+        this.matchCases();
+        App.render();
+      },
+
+      loadSample(caseId, slot) {
+        const item = findCaseById(caseId);
+        if (!item) return;
+        const sl = slot || 'FR';
+        const isSlotted = item.method === 'advance' && (item.category === 'f2l' || item.category === 'f2l_addons');
+        const alg = isSlotted ? SlotAlgEngine.getAlgs(item, sl)[0].alg : item.algs[0].alg;
+        const cube = new CubeState();
+        cube.applyAlg(MoveUtil.invertAlgorithm(alg));
+
+        this.faces = {
+          U: cube.s.slice(0, 9),
+          R: cube.s.slice(9, 18),
+          F: cube.s.slice(18, 27),
+          D: cube.s.slice(27, 36),
+          L: cube.s.slice(36, 45),
+          B: cube.s.slice(45, 54)
+        };
+        this.thumbs = { U: null, F: null, R: null, B: null, L: null, D: null };
+        this.matchCases();
+        App.toast('Loaded sample state: ' + item.name + (isSlotted ? ' (' + sl + ')' : ''), 'indigo');
+        App.render();
+      },
+
+      getOLLSignature(cube) {
+        // 21-bit orientation signature: 9 U stickers + 12 side top-row stickers (isYellow)
+        const s = cube.s;
+        const idxs = [0,1,2,3,4,5,6,7,8, 18,19,20, 9,10,11, 45,46,47, 36,37,38];
+        return idxs.map(i => (s[i] === 'U' ? '1' : '0')).join('');
+      },
+
+      getPLLSignature(cube) {
+        // Relative color pattern of the 12 top-layer side stickers (invariant to color rotation)
+        const s = cube.s;
+        const idxs = [18,19,20, 9,10,11, 45,46,47, 36,37,38];
+        const map = {};
+        let next = 0;
+        return idxs.map(i => {
+          const ch = s[i];
+          if (map[ch] === undefined) map[ch] = next++;
+          return map[ch];
+        }).join('');
+      },
+
+      buildScannedCube() {
+        const c = new CubeState();
+        const offsets = { U: 0, R: 9, F: 18, D: 27, L: 36, B: 45 };
+        Object.keys(offsets).forEach(k => {
+          if (this.faces[k]) {
+            for (let i = 0; i < 9; i++) c.s[offsets[k] + i] = this.faces[k][i];
+          }
+        });
+        return c;
+      },
+
+      matchCases() {
+        const scannedCount = Object.values(this.faces).filter(Boolean).length;
+        if (!scannedCount) { this.matches = []; return; }
+
+        const scanned = this.buildScannedCube();
+        const results = [];
+        const uAllYellow = this.faces.U ? this.faces.U.every(x => x === 'U') : false;
+
+        // 1. Check PLL (if U is all Yellow and side faces are provided)
+        if ((this.mode === 'ALL' || this.mode === 'PLL') && uAllYellow && (this.faces.F || this.faces.R)) {
+          const scannedRotSigs = [];
+          const tmp = scanned.clone();
+          for (let r = 0; r < 4; r++) {
+            scannedRotSigs.push(this.getPLLSignature(tmp));
+            tmp.applyMove('U');
+          }
+          DB.advance.pll.forEach(item => {
+            const target = new CubeState();
+            target.applyAlg(MoveUtil.invertAlgorithm(item.algs[0].alg));
+            const sig = this.getPLLSignature(target);
+            if (scannedRotSigs.includes(sig)) {
+              results.push({ item: Object.assign({}, item, { method: 'advance', category: 'pll' }), slot: 'FR', score: 99, reason: 'Exact PLL Top-Layer Cycle Match' });
+            }
+          });
+        }
+
+        // 2. Check OLL (if U is scanned and not all Yellow)
+        if ((this.mode === 'ALL' || this.mode === 'OLL') && this.faces.U && !uAllYellow) {
+          const hasSides = !!(this.faces.F && this.faces.R && this.faces.B && this.faces.L);
+          const scannedRotSigs = [];
+          const tmp = scanned.clone();
+          for (let r = 0; r < 4; r++) {
+            const fullSig = this.getOLLSignature(tmp);
+            scannedRotSigs.push(hasSides ? fullSig : fullSig.slice(0, 9));
+            tmp.applyMove('U');
+          }
+          DB.advance.oll.forEach(item => {
+            const target = new CubeState();
+            target.applyAlg(MoveUtil.invertAlgorithm(item.algs[0].alg));
+            const fullSig = this.getOLLSignature(target);
+            const sig = hasSides ? fullSig : fullSig.slice(0, 9);
+            if (scannedRotSigs.includes(sig)) {
+              results.push({
+                item: Object.assign({}, item, { method: 'advance', category: 'oll' }),
+                slot: 'FR',
+                score: hasSides ? 98 : 86,
+                reason: hasSides ? 'Exact 21-Sticker OLL Match' : 'Top-Face Yellow Pattern Match'
+              });
+            }
+          });
+        }
+
+        // 3. Check F2L (Standard 41 + Pro Add-ons) across FR/FL/BL/BR
+        if ((this.mode === 'ALL' || this.mode === 'F2L') && (this.faces.F || this.faces.R || this.faces.U)) {
+          const checkOffsets = [];
+          if (this.faces.U) for (let i = 0; i < 9; i++) checkOffsets.push(i);
+          if (this.faces.R) for (let i = 9; i < 18; i++) checkOffsets.push(i);
+          if (this.faces.F) for (let i = 18; i < 27; i++) checkOffsets.push(i);
+          if (this.faces.L) for (let i = 36; i < 45; i++) checkOffsets.push(i);
+          if (this.faces.B) for (let i = 45; i < 54; i++) checkOffsets.push(i);
+
+          const f2lPool = DB.advance.f2l.map(x => Object.assign({}, x, { method: 'advance', category: 'f2l' }));
+          const slots = ['FR', 'FL', 'BL', 'BR'];
+
+          f2lPool.forEach(item => {
+            slots.forEach(sl => {
+              const alg = SlotAlgEngine.getAlgs(item, sl)[0].alg;
+              const target = new CubeState();
+              target.applyAlg(MoveUtil.invertAlgorithm(alg));
+              let same = 0;
+              for (let i = 0; i < checkOffsets.length; i++) {
+                const idx = checkOffsets[i];
+                if (target.s[idx] === scanned.s[idx]) same++;
+              }
+              const pct = Math.round((same / checkOffsets.length) * 100);
+              if (pct >= 82) {
+                results.push({ item, slot: sl, score: pct, reason: 'F2L ' + sl + ' Slot Sticker Match (' + pct + '%)' });
+              }
+            });
+          });
+        }
+
+        results.sort((a, b) => b.score - a.score);
+        this.matches = results.slice(0, 6);
+      }
+    };
+
+    /* =========================================================================
+       6. LOCAL STORAGE STORE (Studied Progress, Solves, Daily Plan, Custom Videos)
+       ========================================================================= */
+    const Store = {
+      KEY: 'cfop_master_3x3_v2',
+      data: {
+        studied: {},
+        solves: [],
+        plan: null,
+        customVideos: {}
+      },
+
+      load() {
+        try {
+          const raw = localStorage.getItem(this.KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            this.data = Object.assign(
+              { studied: {}, solves: [], plan: null, customVideos: {} },
+              parsed || {}
+            );
+            if (!this.data.studied) this.data.studied = {};
+            if (!Array.isArray(this.data.solves)) this.data.solves = [];
+            if (!this.data.customVideos) this.data.customVideos = {};
+          }
+        } catch (e) {
+          this.data = { studied: {}, solves: [], plan: null, customVideos: {} };
+        }
+      },
+
+      save() {
+        try {
+          localStorage.setItem(this.KEY, JSON.stringify(this.data));
+        } catch (e) {
+          // Ignore storage quota errors safely
+        }
+      },
+
+      isStudied(id) {
+        return !!(this.data.studied && this.data.studied[id]);
+      },
+
+      toggleStudied(id) {
+        if (this.isStudied(id)) {
+          delete this.data.studied[id];
+          this.save();
+        } else {
+          this.data.studied[id] = Date.now();
+          this.save();
+          if (typeof PlanEngine !== 'undefined') PlanEngine.checkAutoAdvance();
+        }
+      },
+
+      saveCustomVideo(caseId, slot, url) {
+        const ytId = VideoMap.parseYouTubeId(url);
+        if (!ytId) {
+          App.toast('Invalid YouTube URL or Video ID!', 'slate');
+          return false;
+        }
+        if (!this.data.customVideos) this.data.customVideos = {};
+        this.data.customVideos[caseId + ':' + (slot || 'FR')] = ytId;
+        this.save();
+        App.toast('Saved exact YouTube video for this case!', 'emerald');
+        return true;
+      },
+
+      removeCustomVideo(caseId, slot) {
+        const key = caseId + ':' + (slot || 'FR');
+        if (this.data.customVideos && this.data.customVideos[key]) {
+          delete this.data.customVideos[key];
+          this.save();
+          App.toast('Removed saved video.', 'slate');
         }
       }
+    };
+    Store.load();
 
-      computeStateAt(targetStep) {
+    /* =========================================================================
+       7. THREE.JS WEBGL 3D CUBE PLAYER (SpeedCubeDB Style + L/B/D Mirrors)
+       ========================================================================= */
+    const CubePlayer = {
+      container: null,
+      scene: null,
+      camera: null,
+      renderer: null,
+      cubeGroup: null,
+      cubies: [],
+      mirrorTiles: { L: [], B: [], D: [] },
+      state: null,
+      category: 'f2l',
+      moves: [],
+      setupMoves: [],
+      stepIndex: 0,
+      isPlaying: false,
+      speed: 1,
+      speeds: [0.5, 1, 1.5, 2],
+      anim: null,
+      playTimeout: null,
+      rafId: null,
+      onUpdate: null,
+      orbit: { theta: 0.62, phi: 1.04, radius: 9.4, dragging: false, lastX: 0, lastY: 0 },
+      boundHandlers: null,
+
+      COLORS: {
+        U: 0xfacc15,
+        R: 0xef4444,
+        F: 0x22c55e,
+        D: 0xffffff,
+        L: 0xf97316,
+        B: 0x3b82f6,
+        G: 0x3f4654
+      },
+
+      mount(container, algStr, category, onUpdate) {
+        this.dispose();
+        if (!container || typeof THREE === 'undefined') return;
+
+        try {
+          this.container = container;
+          this.category = category || 'f2l';
+          this.moves = MoveUtil.tokenize(algStr);
+          this.setupMoves = MoveUtil.tokenize(MoveUtil.invertAlgorithm(algStr));
+          this.stepIndex = 0;
+          this.isPlaying = false;
+          this.anim = null;
+          this.onUpdate = onUpdate || null;
+          this.orbit = { theta: 0.62, phi: 1.04, radius: 9.4, dragging: false, lastX: 0, lastY: 0 };
+
+          const w = Math.max(container.clientWidth || 320, 200);
+          const h = Math.max(container.clientHeight || 260, 200);
+
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(0x4b5563);
+
+          this.camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
+          this.updateCamera();
+
+          this.renderer = new THREE.WebGLRenderer({ antialias: true });
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.setSize(w, h);
+          this.renderer.domElement.className = 'cube-canvas';
+          container.innerHTML = '';
+          container.appendChild(this.renderer.domElement);
+
+          // Balanced lighting
+          this.scene.add(new THREE.AmbientLight(0xffffff, 0.82));
+          const dir1 = new THREE.DirectionalLight(0xffffff, 0.45);
+          dir1.position.set(6, 10, 8);
+          this.scene.add(dir1);
+          const dir2 = new THREE.DirectionalLight(0xffffff, 0.25);
+          dir2.position.set(-6, -5, -6);
+          this.scene.add(dir2);
+
+          this.buildCubeAndMirrors();
+          this.applySetupState();
+          this.bindEvents();
+          this.notify();
+          this.loop();
+        } catch (err) {
+          container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-zinc-300 p-4 text-center">3D WebGL unavailable: ${String(err)}</div>`;
+        }
+      },
+
+      createMaskedCubeState() {
         const c = new CubeState();
-        if (this.maskMode === 'f2l' || this.maskMode === 'f2l_addons') {
+        if (this.category === 'f2l' || this.category === 'f2l_addons') {
           for (let i = 0; i < 9; i++) if (i !== 4) c.s[i] = 'G';
           [9,10,11, 18,19,20, 36,37,38, 45,46,47].forEach(idx => { c.s[idx] = 'G'; });
-        } else if (this.maskMode === 'oll') {
+        } else if (this.category === 'oll') {
           [9,10,11, 18,19,20, 36,37,38, 45,46,47].forEach(idx => { c.s[idx] = 'G'; });
-        } else if (this.maskMode === 'cross') {
+        } else if (this.category === 'cross') {
           const keep = new Set([4,13,22,31,40,49, 28,25, 30,43, 32,16, 34,52]);
           for (let i = 0; i < 54; i++) if (!keep.has(i)) c.s[i] = 'G';
         }
-        c.applyAlg(this.setupAlg);
-        for (let i = 0; i < targetStep; i++) {
-          if (this.moves[i]) c.applyMove(this.moves[i]);
-        }
         return c;
-      }
+      },
 
-      rebuildCubeFromState(targetStep) {
-        this.anim = null;
-        this.stepIndex = Math.max(0, Math.min(this.moves.length, targetStep));
-        this.state = this.computeStateAt(this.stepIndex);
+      stickerColorForSolvedCubie(x, y, z, face) {
+        const cat = this.category;
+        if (cat === 'f2l' || cat === 'f2l_addons') {
+          if (y === 1 && !(x === 0 && z === 0 && face === 'U')) return this.COLORS.G;
+        } else if (cat === 'oll') {
+          if (y === 1 && face !== 'U') return this.COLORS.G;
+        } else if (cat === 'cross') {
+          const isCenter = (Math.abs(x) + Math.abs(y) + Math.abs(z)) === 1;
+          const isCrossEdge = (y === -1 && (Math.abs(x) + Math.abs(z) === 1));
+          if (!isCenter && !isCrossEdge) return this.COLORS.G;
+        }
+        return this.COLORS[face];
+      },
 
-        this.cubies.forEach(c => { if (c.parent) c.parent.remove(c); });
+      buildCubeAndMirrors() {
+        this.cubeGroup = new THREE.Group();
+        this.scene.add(this.cubeGroup);
         this.cubies = [];
-        this.pivot.rotation.set(0, 0, 0);
 
-        const bodyGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35, metalness: 0.08 });
-        const stickerGeo = new THREE.PlaneGeometry(0.83, 0.83);
-        const s = this.state.s;
+        const coreGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+        const coreMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.05 });
+        const stickerGeo = new THREE.PlaneGeometry(0.82, 0.82);
 
-        const addSticker = (grp, code, pos, rot) => {
-          const mat = new THREE.MeshStandardMaterial({ color: this.getStickerColor(code), roughness: 0.22, metalness: 0.05 });
-          const m = new THREE.Mesh(stickerGeo, mat);
-          m.position.set(pos[0], pos[1], pos[2]);
-          m.rotation.set(rot[0], rot[1], rot[2]);
-          grp.add(m);
-        };
+        const faceDefs = [
+          { face: 'R', cond: (x) => x === 1, pos: [0.482, 0, 0], rot: [0, Math.PI / 2, 0] },
+          { face: 'L', cond: (x) => x === -1, pos: [-0.482, 0, 0], rot: [0, -Math.PI / 2, 0] },
+          { face: 'U', cond: (x, y) => y === 1, pos: [0, 0.482, 0], rot: [-Math.PI / 2, 0, 0] },
+          { face: 'D', cond: (x, y) => y === -1, pos: [0, -0.482, 0], rot: [Math.PI / 2, 0, 0] },
+          { face: 'F', cond: (x, y, z) => z === 1, pos: [0, 0, 0.482], rot: [0, 0, 0] },
+          { face: 'B', cond: (x, y, z) => z === -1, pos: [0, 0, -0.482], rot: [0, Math.PI, 0] }
+        ];
 
         for (let x = -1; x <= 1; x++) {
           for (let y = -1; y <= 1; y++) {
             for (let z = -1; z <= 1; z++) {
-              const grp = new THREE.Group();
-              grp.position.set(x, y, z);
-              grp.add(new THREE.Mesh(bodyGeo, bodyMat));
+              const g = new THREE.Group();
+              g.position.set(x, y, z);
+              g.add(new THREE.Mesh(coreGeo, coreMat));
 
-              if (y === 1)  addSticker(grp, s[(z + 1) * 3 + (x + 1)],          [0, 0.48, 0], [-Math.PI / 2, 0, 0]);
-              if (y === -1) addSticker(grp, s[27 + (1 - z) * 3 + (x + 1)],    [0, -0.48, 0], [Math.PI / 2, 0, 0]);
-              if (z === 1)  addSticker(grp, s[18 + (1 - y) * 3 + (x + 1)],    [0, 0, 0.48], [0, 0, 0]);
-              if (z === -1) addSticker(grp, s[45 + (1 - y) * 3 + (1 - x)],    [0, 0, -0.48], [0, Math.PI, 0]);
-              if (x === 1)  addSticker(grp, s[9 + (1 - y) * 3 + (1 - z)],     [0.48, 0, 0], [0, Math.PI / 2, 0]);
-              if (x === -1) addSticker(grp, s[36 + (1 - y) * 3 + (z + 1)],    [-0.48, 0, 0], [0, -Math.PI / 2, 0]);
+              faceDefs.forEach(fd => {
+                if (fd.cond(x, y, z)) {
+                  const col = this.stickerColorForSolvedCubie(x, y, z, fd.face);
+                  const mat = new THREE.MeshBasicMaterial({ color: col });
+                  const mesh = new THREE.Mesh(stickerGeo, mat);
+                  mesh.position.set(fd.pos[0], fd.pos[1], fd.pos[2]);
+                  mesh.rotation.set(fd.rot[0], fd.rot[1], fd.rot[2]);
+                  g.add(mesh);
+                }
+              });
 
-              this.cubeRoot.add(grp);
-              this.cubies.push(grp);
+              this.cubeGroup.add(g);
+              this.cubies.push(g);
             }
           }
         }
-        this.updateMirrors();
-      }
 
-      getMoveSpec(token) {
-        const p = MoveUtil.parseMove(token);
+        // SpeedCubeDB-style floating reflection mirrors (Left, Back, Bottom)
+        this.mirrorTiles = { L: [], B: [], D: [] };
+        const makeMirror = (key, pos, rot, scale) => {
+          const mg = new THREE.Group();
+          mg.position.set(pos[0], pos[1], pos[2]);
+          mg.rotation.set(rot[0], rot[1], rot[2]);
+          mg.scale.set(scale, scale, scale);
+
+          const bg = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.05, 3.05),
+            new THREE.MeshBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+          );
+          mg.add(bg);
+
+          const tGeo = new THREE.PlaneGeometry(0.86, 0.86);
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 3; c++) {
+              const mat = new THREE.MeshBasicMaterial({ color: 0x3f4654, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
+              const tile = new THREE.Mesh(tGeo, mat);
+              tile.position.set((c - 1) * 0.96, (1 - r) * 0.96, 0.02);
+              mg.add(tile);
+              this.mirrorTiles[key].push(mat);
+            }
+          }
+          this.scene.add(mg);
+        };
+
+        makeMirror('L', [-3.35, 0.45, -1.05], [0, 0.72, 0], 0.52);
+        makeMirror('B', [1.15, 0.7, -3.45], [0, -0.35, 0], 0.52);
+        makeMirror('D', [0, -2.55, 0.3], [-Math.PI / 2, 0, 0], 0.52);
+      },
+
+      updateMirrors() {
+        if (!this.state) return;
+        const s = this.state.s;
+        // L: 36..44, B: 45..53 (mirrored horizontally for viewer), D: 27..35
+        for (let i = 0; i < 9; i++) {
+          if (this.mirrorTiles.L[i]) this.mirrorTiles.L[i].color.setHex(this.COLORS[s[36 + i]] || this.COLORS.G);
+          const bRow = Math.floor(i / 3), bCol = 2 - (i % 3);
+          if (this.mirrorTiles.B[i]) this.mirrorTiles.B[i].color.setHex(this.COLORS[s[45 + bRow * 3 + bCol]] || this.COLORS.G);
+          if (this.mirrorTiles.D[i]) this.mirrorTiles.D[i].color.setHex(this.COLORS[s[27 + i]] || this.COLORS.G);
+        }
+      },
+
+      getMoveSpec(tok) {
+        const p = MoveUtil.parseMove(tok);
         if (!p) return null;
         const specs = {
-          R: { axis:'x', dir:-1, filter: c => c.position.x > 0.5 },
-          L: { axis:'x', dir: 1, filter: c => c.position.x < -0.5 },
-          M: { axis:'x', dir: 1, filter: c => Math.abs(c.position.x) < 0.5 },
-          r: { axis:'x', dir:-1, filter: c => c.position.x > -0.5 },
-          l: { axis:'x', dir: 1, filter: c => c.position.x < 0.5 },
-          x: { axis:'x', dir:-1, filter: () => true },
-
-          U: { axis:'y', dir:-1, filter: c => c.position.y > 0.5 },
-          D: { axis:'y', dir: 1, filter: c => c.position.y < -0.5 },
-          E: { axis:'y', dir: 1, filter: c => Math.abs(c.position.y) < 0.5 },
-          u: { axis:'y', dir:-1, filter: c => c.position.y > -0.5 },
-          d: { axis:'y', dir: 1, filter: c => c.position.y < 0.5 },
-          y: { axis:'y', dir:-1, filter: () => true },
-
-          F: { axis:'z', dir:-1, filter: c => c.position.z > 0.5 },
-          B: { axis:'z', dir: 1, filter: c => c.position.z < -0.5 },
-          S: { axis:'z', dir:-1, filter: c => Math.abs(c.position.z) < 0.5 },
-          f: { axis:'z', dir:-1, filter: c => c.position.z > -0.5 },
-          b: { axis:'z', dir: 1, filter: c => c.position.z < 0.5 },
-          z: { axis:'z', dir:-1, filter: () => true }
+          U: { axis: 'y', pred: (c) => c.position.y > 0.5, cw: -Math.PI / 2 },
+          D: { axis: 'y', pred: (c) => c.position.y < -0.5, cw: Math.PI / 2 },
+          R: { axis: 'x', pred: (c) => c.position.x > 0.5, cw: -Math.PI / 2 },
+          L: { axis: 'x', pred: (c) => c.position.x < -0.5, cw: Math.PI / 2 },
+          F: { axis: 'z', pred: (c) => c.position.z > 0.5, cw: -Math.PI / 2 },
+          B: { axis: 'z', pred: (c) => c.position.z < -0.5, cw: Math.PI / 2 },
+          M: { axis: 'x', pred: (c) => Math.abs(c.position.x) < 0.5, cw: Math.PI / 2 },
+          E: { axis: 'y', pred: (c) => Math.abs(c.position.y) < 0.5, cw: Math.PI / 2 },
+          S: { axis: 'z', pred: (c) => Math.abs(c.position.z) < 0.5, cw: -Math.PI / 2 },
+          r: { axis: 'x', pred: (c) => c.position.x > -0.5, cw: -Math.PI / 2 },
+          l: { axis: 'x', pred: (c) => c.position.x < 0.5, cw: Math.PI / 2 },
+          u: { axis: 'y', pred: (c) => c.position.y > -0.5, cw: -Math.PI / 2 },
+          d: { axis: 'y', pred: (c) => c.position.y < 0.5, cw: Math.PI / 2 },
+          f: { axis: 'z', pred: (c) => c.position.z > -0.5, cw: -Math.PI / 2 },
+          b: { axis: 'z', pred: (c) => c.position.z < 0.5, cw: Math.PI / 2 },
+          x: { axis: 'x', pred: () => true, cw: -Math.PI / 2 },
+          y: { axis: 'y', pred: () => true, cw: -Math.PI / 2 },
+          z: { axis: 'z', pred: () => true, cw: -Math.PI / 2 }
         };
         const sp = specs[p.face];
         if (!sp) return null;
-        let angle = (Math.PI / 2) * sp.dir;
-        if (p.mod === "'") angle = -angle;
-        else if (p.mod === '2') angle = angle * 2;
-        return { axis: sp.axis, angle: angle, filter: sp.filter };
-      }
+        const mult = p.mod === '2' ? 2 : (p.mod === "'" ? -1 : 1);
+        return { axis: sp.axis, pred: sp.pred, angle: sp.cw * mult, isDouble: p.mod === '2' };
+      },
 
-      startMoveAnim(token, nextStepIndex) {
-        const spec = this.getMoveSpec(token);
-        if (!spec) {
-          this.rebuildCubeFromState(nextStepIndex);
-          this.emit();
-          return;
+      snapCubie(c) {
+        c.position.set(Math.round(c.position.x), Math.round(c.position.y), Math.round(c.position.z));
+        c.updateMatrix();
+        const e = c.matrix.elements.slice();
+        const rotIdx = [0, 1, 2, 4, 5, 6, 8, 9, 10];
+        for (let i = 0; i < rotIdx.length; i++) {
+          const k = rotIdx[i];
+          e[k] = Math.abs(e[k]) < 0.5 ? 0 : (e[k] > 0 ? 1 : -1);
         }
-        this.pivot.rotation.set(0, 0, 0);
-        const active = this.cubies.filter(spec.filter);
-        active.forEach(c => this.pivot.attach(c));
+        e[12] = 0; e[13] = 0; e[14] = 0;
+        const rm = new THREE.Matrix4().fromArray(e);
+        c.quaternion.setFromRotationMatrix(rm);
+      },
+
+      applyMoveInstant(tok) {
+        const spec = this.getMoveSpec(tok);
+        if (!spec || !this.cubeGroup) return;
+        const pivot = new THREE.Group();
+        this.cubeGroup.add(pivot);
+        const affected = this.cubies.filter(spec.pred);
+        affected.forEach(c => pivot.attach(c));
+        pivot.rotation[spec.axis] = spec.angle;
+        pivot.updateMatrixWorld(true);
+        affected.forEach(c => {
+          this.cubeGroup.attach(c);
+          this.snapCubie(c);
+        });
+        this.cubeGroup.remove(pivot);
+        if (this.state) this.state.applyMove(tok);
+      },
+
+      applySetupState() {
+        this.state = this.createMaskedCubeState();
+        this.setupMoves.forEach(m => this.applyMoveInstant(m));
+        this.updateMirrors();
+      },
+
+      startMoveAnim(tok, deltaStep) {
+        const spec = this.getMoveSpec(tok);
+        if (!spec) return;
+        const pivot = new THREE.Group();
+        this.cubeGroup.add(pivot);
+        const affected = this.cubies.filter(spec.pred);
+        affected.forEach(c => pivot.attach(c));
         this.anim = {
-          axis: spec.axis,
-          targetAngle: spec.angle,
-          duration: (Math.abs(spec.angle) > 2 ? 320 : 240) / this.speed,
+          tok,
+          deltaStep,
+          spec,
+          pivot,
+          affected,
           startTime: performance.now(),
-          active: active,
-          nextStepIndex: nextStepIndex
+          duration: (spec.isDouble ? 320 : 230) / this.speed
         };
-      }
+      },
 
       finishAnim() {
         if (!this.anim) return;
         const a = this.anim;
-        this.pivot.rotation[a.axis] = a.targetAngle;
-        this.pivot.updateMatrixWorld(true);
-        a.active.forEach(c => {
-          this.cubeRoot.attach(c);
-          c.position.set(Math.round(c.position.x), Math.round(c.position.y), Math.round(c.position.z));
+        a.pivot.rotation[a.spec.axis] = a.spec.angle;
+        a.pivot.updateMatrixWorld(true);
+        a.affected.forEach(c => {
+          this.cubeGroup.attach(c);
+          this.snapCubie(c);
         });
-        this.pivot.rotation.set(0, 0, 0);
-        this.stepIndex = a.nextStepIndex;
-        this.state = this.computeStateAt(this.stepIndex);
-        this.updateMirrors();
+        this.cubeGroup.remove(a.pivot);
+        if (this.state) this.state.applyMove(a.tok);
+        this.stepIndex += a.deltaStep;
         this.anim = null;
-        this.emit();
-      }
+        this.updateMirrors();
+        this.notify();
+
+        if (this.isPlaying) {
+          if (this.stepIndex < this.moves.length) {
+            this.playTimeout = setTimeout(() => {
+              if (this.isPlaying && !this.anim && this.stepIndex < this.moves.length) {
+                this.startMoveAnim(this.moves[this.stepIndex], 1);
+              }
+            }, Math.round(65 / this.speed));
+          } else {
+            this.isPlaying = false;
+            this.notify();
+          }
+        }
+      },
 
       togglePlay() {
+        if (!this.scene) return;
+        if (this.isPlaying) {
+          this.isPlaying = false;
+          if (this.playTimeout) { clearTimeout(this.playTimeout); this.playTimeout = null; }
+          this.notify();
+          return;
+        }
         if (this.stepIndex >= this.moves.length) this.seekTo(0);
-        this.isPlaying = !this.isPlaying;
-        this.emit();
-      }
+        this.isPlaying = true;
+        this.notify();
+        if (!this.anim && this.stepIndex < this.moves.length) {
+          this.startMoveAnim(this.moves[this.stepIndex], 1);
+        }
+      },
 
       stepForward() {
+        if (!this.scene || this.anim || this.stepIndex >= this.moves.length) return;
         this.isPlaying = false;
-        if (this.anim) this.finishAnim();
-        if (this.stepIndex < this.moves.length) {
-          this.startMoveAnim(this.moves[this.stepIndex], this.stepIndex + 1);
-        }
-      }
+        this.startMoveAnim(this.moves[this.stepIndex], 1);
+      },
 
       stepBack() {
+        if (!this.scene || this.anim || this.stepIndex <= 0) return;
         this.isPlaying = false;
-        if (this.anim) this.finishAnim();
-        if (this.stepIndex > 0) {
-          const inv = MoveUtil.invertMove(this.moves[this.stepIndex - 1]);
-          this.startMoveAnim(inv, this.stepIndex - 1);
-        }
-      }
+        const inv = MoveUtil.invertMove(this.moves[this.stepIndex - 1]);
+        this.startMoveAnim(inv, -1);
+      },
 
-      seekTo(idx) {
+      seekTo(targetStep) {
+        if (!this.scene) return;
+        const t = Math.max(0, Math.min(this.moves.length, targetStep));
         this.isPlaying = false;
-        this.rebuildCubeFromState(idx);
-        this.emit();
-      }
+        if (this.playTimeout) { clearTimeout(this.playTimeout); this.playTimeout = null; }
+        if (this.anim) this.finishAnim();
+
+        while (this.stepIndex < t) {
+          this.applyMoveInstant(this.moves[this.stepIndex]);
+          this.stepIndex++;
+        }
+        while (this.stepIndex > t) {
+          this.stepIndex--;
+          this.applyMoveInstant(MoveUtil.invertMove(this.moves[this.stepIndex]));
+        }
+        this.updateMirrors();
+        this.notify();
+      },
 
       cycleSpeed() {
-        const speeds = [0.5, 1, 1.5, 2];
-        const i = speeds.indexOf(this.speed);
-        this.speed = speeds[(i + 1) % speeds.length];
-        this.emit();
-      }
+        const idx = (this.speeds.indexOf(this.speed) + 1) % this.speeds.length;
+        this.speed = this.speeds[idx];
+        this.notify();
+      },
 
-      emit() {
-        if (this.onStateChange) {
-          this.onStateChange({ stepIndex: this.stepIndex, total: this.moves.length, isPlaying: this.isPlaying, speed: this.speed });
+      resetCamera() {
+        this.orbit.theta = 0.62;
+        this.orbit.phi = 1.04;
+        this.updateCamera();
+      },
+
+      toggleFullscreen() {
+        const el = this.container && this.container.parentElement;
+        if (!el) return;
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        } else if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
         }
-      }
+      },
+
+      updateCamera() {
+        if (!this.camera) return;
+        const r = this.orbit.radius;
+        const phi = Math.max(0.2, Math.min(Math.PI - 0.2, this.orbit.phi));
+        const th = this.orbit.theta;
+        this.camera.position.set(
+          r * Math.sin(phi) * Math.sin(th),
+          r * Math.cos(phi),
+          r * Math.sin(phi) * Math.cos(th)
+        );
+        this.camera.lookAt(0, -0.1, 0);
+      },
+
+      bindEvents() {
+        const dom = this.renderer.domElement;
+        const onDown = (x, y) => { this.orbit.dragging = true; this.orbit.lastX = x; this.orbit.lastY = y; };
+        const onMove = (x, y) => {
+          if (!this.orbit.dragging) return;
+          const dx = x - this.orbit.lastX;
+          const dy = y - this.orbit.lastY;
+          this.orbit.lastX = x;
+          this.orbit.lastY = y;
+          this.orbit.theta -= dx * 0.011;
+          this.orbit.phi = Math.max(0.25, Math.min(Math.PI - 0.25, this.orbit.phi - dy * 0.011));
+          this.updateCamera();
+        };
+        const onUp = () => { this.orbit.dragging = false; };
+
+        const hMouseDown = e => onDown(e.clientX, e.clientY);
+        const hMouseMove = e => onMove(e.clientX, e.clientY);
+        const hMouseUp = () => onUp();
+        const hTouchStart = e => { if (e.touches.length === 1) { onDown(e.touches[0].clientX, e.touches[0].clientY); } };
+        const hTouchMove = e => { if (e.touches.length === 1) { e.preventDefault(); onMove(e.touches[0].clientX, e.touches[0].clientY); } };
+        const hTouchEnd = () => onUp();
+        const hResize = () => {
+          if (!this.container || !this.renderer || !this.camera) return;
+          const w = Math.max(this.container.clientWidth, 180);
+          const h = Math.max(this.container.clientHeight, 180);
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h);
+        };
+
+        dom.addEventListener('mousedown', hMouseDown);
+        window.addEventListener('mousemove', hMouseMove);
+        window.addEventListener('mouseup', hMouseUp);
+        dom.addEventListener('touchstart', hTouchStart, { passive: true });
+        dom.addEventListener('touchmove', hTouchMove, { passive: false });
+        window.addEventListener('touchend', hTouchEnd);
+        window.addEventListener('resize', hResize);
+
+        this.boundHandlers = { dom, hMouseDown, hMouseMove, hMouseUp, hTouchStart, hTouchMove, hTouchEnd, hResize };
+      },
+
+      notify() {
+        if (this.onUpdate) {
+          this.onUpdate({ stepIndex: this.stepIndex, isPlaying: this.isPlaying, speed: this.speed });
+        }
+      },
 
       loop() {
         this.rafId = requestAnimationFrame(() => this.loop());
         if (this.anim) {
-          const t = Math.min(1, (performance.now() - this.anim.startTime) / this.anim.duration);
-          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-          this.pivot.rotation[this.anim.axis] = this.anim.targetAngle * ease;
-          if (t >= 1) this.finishAnim();
-        } else if (this.isPlaying) {
-          if (this.stepIndex < this.moves.length) {
-            this.startMoveAnim(this.moves[this.stepIndex], this.stepIndex + 1);
-          } else {
-            this.isPlaying = false;
-            this.emit();
-          }
+          const p = Math.min(1, (performance.now() - this.anim.startTime) / this.anim.duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          this.anim.pivot.rotation[this.anim.spec.axis] = this.anim.spec.angle * ease;
+          if (p >= 1) this.finishAnim();
         }
         if (this.renderer && this.scene && this.camera) {
           this.renderer.render(this.scene, this.camera);
         }
-      }
-    }
-    const CubePlayer = new ThreeCube3D();
+      },
 
-    /* =========================================================================
-       7. PERSISTENT STORE (localStorage)
-       ========================================================================= */
-    const STORAGE_KEY = 'cfop_master_3x3_v4';
-    const Store = {
-      data: (function() {
-        try {
-          const r = localStorage.getItem(STORAGE_KEY);
-          if (r) {
-            const parsed = JSON.parse(r);
-            if (!parsed.customVideos) parsed.customVideos = {};
-            return parsed;
-          }
-        } catch (e) {}
-        return { studied: {}, solves: [], plan: null, customVideos: {} };
-      })(),
-      save() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch (e) {}
-        App.updatePlanBadge();
-      },
-      isStudied(id) { return !!this.data.studied[id]; },
-      toggleStudied(id) {
-        if (this.data.studied[id]) delete this.data.studied[id];
-        else this.data.studied[id] = Date.now();
-        this.save();
-        PlanEngine.checkAutoAdvance();
-      },
-      saveCustomVideo(caseId, slot, rawUrl) {
-        const vid = VideoMap.parseYouTubeId(rawUrl);
-        if (!vid) { App.toast('Invalid YouTube URL or Video ID!', 'slate'); return false; }
-        if (!this.data.customVideos) this.data.customVideos = {};
-        this.data.customVideos[caseId + ':' + (slot || 'FR')] = vid;
-        this.save();
-        App.toast('Exact YouTube video saved for this case!', 'emerald');
-        return true;
-      },
-      removeCustomVideo(caseId, slot) {
-        if (this.data.customVideos) {
-          delete this.data.customVideos[caseId + ':' + (slot || 'FR')];
-          this.save();
-          App.toast('Removed custom video.', 'slate');
+      dispose() {
+        this.isPlaying = false;
+        this.anim = null;
+        if (this.playTimeout) { clearTimeout(this.playTimeout); this.playTimeout = null; }
+        if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+        if (this.boundHandlers) {
+          const h = this.boundHandlers;
+          h.dom.removeEventListener('mousedown', h.hMouseDown);
+          window.removeEventListener('mousemove', h.hMouseMove);
+          window.removeEventListener('mouseup', h.hMouseUp);
+          h.dom.removeEventListener('touchstart', h.hTouchStart);
+          h.dom.removeEventListener('touchmove', h.hTouchMove);
+          window.removeEventListener('touchend', h.hTouchEnd);
+          window.removeEventListener('resize', h.hResize);
+          this.boundHandlers = null;
         }
+        if (this.renderer) {
+          try { this.renderer.dispose(); } catch (e) {}
+          this.renderer = null;
+        }
+        this.scene = null;
+        this.camera = null;
+        this.cubeGroup = null;
+        this.cubies = [];
+        this.container = null;
       }
     };
 
@@ -1739,6 +2341,38 @@
         App.toast(msg, 'indigo');
       },
 
+      autoRequestNotification() {
+        if (!Store.data.plan) return;
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().then(perm => {
+            if (perm === 'granted') {
+              App.toast('Daily Notifications Enabled!', 'emerald');
+              if (App.view === 'plan') App.render();
+            }
+          }).catch(() => {});
+        }
+      },
+
+      getGoogleCalendarUrl() {
+        const p = Store.data.plan;
+        if (!p) return '#';
+        const parts = (p.reminderTime || '20:00').split(':');
+        const hh = (parts[0] || '20').padStart(2, '0');
+        const mm = (parts[1] || '00').padStart(2, '0');
+        const now = new Date();
+        const ymd = now.getFullYear().toString() +
+          String(now.getMonth() + 1).padStart(2, '0') +
+          String(now.getDate()).padStart(2, '0');
+        const start = ymd + 'T' + hh + mm + '00';
+        const end = ymd + 'T' + hh + String(Math.min(59, Number(mm) + 15)).padStart(2, '0') + '00';
+        const msg = this.generateBroReminder().text;
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+          '&text=' + encodeURIComponent('CFOP Master 3x3 — Daily Practice') +
+          '&details=' + encodeURIComponent(msg) +
+          '&dates=' + start + '/' + end +
+          '&recur=RRULE:FREQ=DAILY';
+      },
+
       downloadICS() {
         const p = Store.data.plan;
         if (!p) return;
@@ -1811,12 +2445,33 @@
       generateScramble() {
         if (!this.activeCase) return;
         const slots = ['FR','FL','BL','BR'];
+        const auf = ['', 'U', "U'", 'U2'];
+
+        if (this.isAdvanceF2L() && this.slotMode === 'HARD') {
+          // Hard Real-Solve F2L Scramble: preserves White Cross on D while trapping/displacing corner & edge
+          this.currentSlot = slots[Math.floor(Math.random() * 4)];
+          const hardDisruptors = [
+            "R U' R' U L' U L U2 R' U R",
+            "L' U L U' R U2 R' U' L U' L'",
+            "R' U2 R U R U' R' U L' U' L",
+            "L U' L' U2 R U R' U' R' U R",
+            "R U R' U' L' U2 L U R' U' R",
+            "R' U R U2 L U L' U' R U' R'"
+          ];
+          const pick = hardDisruptors[Math.floor(Math.random() * hardDisruptors.length)];
+          const endAuf = auf[Math.floor(Math.random() * 4)];
+          this.currentScramble = (pick + (endAuf ? ' ' + endAuf : '')).trim();
+          return;
+        }
+
         this.currentSlot = this.isAdvanceF2L()
           ? (this.slotMode === 'RANDOM' ? slots[Math.floor(Math.random() * 4)] : this.slotMode)
           : 'FR';
-        const baseAlg = this.activeCase.algs[0].alg;
-        const slotAlg = this.isAdvanceF2L() ? MoveUtil.transformForSlot(baseAlg, this.currentSlot) : baseAlg;
-        this.currentScramble = MoveUtil.invertAlgorithm(slotAlg);
+        const slotAlg = this.isAdvanceF2L()
+          ? SlotAlgEngine.getAlgs(this.activeCase, this.currentSlot)[0].alg
+          : this.activeCase.algs[0].alg;
+        const preAuf = this.isAdvanceF2L() ? auf[Math.floor(Math.random() * 4)] : '';
+        this.currentScramble = (MoveUtil.invertAlgorithm(slotAlg) + (preAuf ? ' ' + preAuf : '')).trim();
       },
 
       formatMs(ms) {
@@ -1928,6 +2583,7 @@
       navigate(view, opts) {
         const o = opts || {};
         CubePlayer.dispose();
+        ScanEngine.stopCamera();
         this.view = view;
         if (o.method) this.method = o.method;
         if (o.category) { this.category = o.category; this.groupFilter = 'ALL'; this.search = ''; }
@@ -1944,11 +2600,13 @@
         this.render();
       },
 
-      jumpToCase(caseId) {
+      jumpToCase(caseId, slot) {
         const c = findCaseById(caseId);
         if (!c) return;
+        ScanEngine.stopCamera();
         this.method = c.method;
         this.category = c.category;
+        if (slot) this.caseSlots[c.id] = slot;
         this.search = '';
         this.groupFilter = 'ALL';
         this.hideLearned = false;
@@ -1991,6 +2649,7 @@
           else if (this.view === 'practice') root.innerHTML = this.renderPracticePage();
           else if (this.view === 'plan') root.innerHTML = this.renderPlanPage();
           else if (this.view === 'stats') root.innerHTML = this.renderStatsPage();
+          else if (this.view === 'scan') root.innerHTML = this.renderScanPage();
         } catch (err) {
           const root = document.getElementById('app-root');
           if (root) {
@@ -2051,59 +2710,92 @@
               </div>
             </div>
           </div>
+
+          <div class="max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button onclick="App.navigate('scan')" class="bg-white rounded-2xl border border-slate-200 p-4 text-left hover:border-sky-400 hover:shadow-md transition">
+              <div class="text-xs font-extrabold text-sky-600 uppercase">AI Vision</div>
+              <div class="font-extrabold text-slate-900 mt-0.5">Scan Cube (1–6 Photos)</div>
+              <div class="text-xs text-slate-500 mt-1">Camera or upload to auto-detect OLL, PLL &amp; F2L.</div>
+            </button>
+            <button onclick="App.navigate('plan')" class="bg-white rounded-2xl border border-slate-200 p-4 text-left hover:border-indigo-400 hover:shadow-md transition">
+              <div class="text-xs font-extrabold text-indigo-600 uppercase">Auto-Next</div>
+              <div class="font-extrabold text-slate-900 mt-0.5">Daily Study Plan</div>
+              <div class="text-xs text-slate-500 mt-1">Daily reminders for iOS, Android &amp; Google Calendar.</div>
+            </button>
+            <button onclick="App.navigate('stats')" class="bg-white rounded-2xl border border-slate-200 p-4 text-left hover:border-emerald-400 hover:shadow-md transition">
+              <div class="text-xs font-extrabold text-emerald-600 uppercase">Progress</div>
+              <div class="font-extrabold text-slate-900 mt-0.5">CFOP Stats &amp; PB</div>
+              <div class="text-xs text-slate-500 mt-1">Track learned algorithms, streaks &amp; timer solves.</div>
+            </button>
+          </div>
         </div>`;
       },
 
       renderMethodSelect() {
-        const begAll = getAllCases('beginner'), begDone = begAll.filter(c => Store.isStudied(c.id)).length;
-        const advAll = getAllCases('advance'), advDone = advAll.filter(c => Store.isStudied(c.id)).length;
+        const begAll = getAllCases('beginner');
+        const begDone = begAll.filter(c => Store.isStudied(c.id)).length;
+        const begPct = begAll.length ? Math.round((begDone / begAll.length) * 100) : 0;
+
+        const advAll = getAllCases('advance');
+        const advDone = advAll.filter(c => Store.isStudied(c.id)).length;
+        const advPct = advAll.length ? Math.round((advDone / advAll.length) * 100) : 0;
 
         return `
-        <div class="animate-fade space-y-6">
+        <div class="animate-fade space-y-6 max-w-5xl mx-auto">
           <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <button onclick="App.navigate('home')" class="hover:text-indigo-600">Home</button>
             <span>/</span>
-            <span class="text-slate-900">3x3 Method</span>
+            <span class="text-slate-900">3x3 Rubik's Cube</span>
           </div>
 
-          <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Select 3x3 Method</h1>
-            <p class="text-slate-500 text-sm mt-1">Choose Beginner Method for fundamentals or Advance CFOP for full speedcubing mastery.</p>
+          <div class="text-center max-w-2xl mx-auto">
+            <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900">Select 3x3 Method</h1>
+            <p class="text-slate-500 text-sm mt-1.5 font-khmer">ជ្រើសរើសកម្រិត Beginner ឬ Advance CFOP ដើម្បីចូលរៀន Cross, F2L, OLL, និង PLL។</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div onclick="App.navigate('cases', { method: 'beginner', category: 'f2l' })" class="cursor-pointer bg-white rounded-3xl border border-slate-200 p-6 hover:border-emerald-400 hover:shadow-lg transition-all flex flex-col justify-between">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">BEGINNER</span>
-                  <span class="text-xs font-bold text-slate-500">${begDone}/${begAll.length} Studied</span>
+            <!-- Beginner Method Card -->
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:border-emerald-400 hover:shadow-md transition flex flex-col justify-between space-y-5">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold uppercase">Beginner Method</span>
+                  <span class="text-xs font-bold text-slate-500">${begDone} / ${begAll.length} (${begPct}%)</span>
                 </div>
-                <h2 class="text-2xl font-extrabold text-slate-900">Beginner Method</h2>
-                <p class="text-slate-500 text-sm mt-2">Simple fundamentals: White Cross, Intuitive F2L, 2-Look OLL (10), and 2-Look PLL (6).</p>
+                <h2 class="text-2xl font-extrabold text-slate-900">Beginner CFOP</h2>
+                <p class="text-sm text-slate-500">Basic Cross, Intuitive F2L, 2-Look OLL (10), and 2-Look PLL (6) with Khmer explanations.</p>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:${begPct}%"></div>
+                </div>
               </div>
-              <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-emerald-600 font-bold text-sm">
-                <span>Open Beginner Method</span><span>&rarr;</span>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="App.navigate('cases', { method:'beginner', category:'cross' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Cross (4)</button>
+                <button onclick="App.navigate('cases', { method:'beginner', category:'f2l' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Intuitive F2L (8)</button>
+                <button onclick="App.navigate('cases', { method:'beginner', category:'oll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">2-Look OLL (10)</button>
+                <button onclick="App.navigate('cases', { method:'beginner', category:'pll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-xs font-bold text-slate-700 transition">2-Look PLL (6)</button>
               </div>
             </div>
 
-            <div onclick="App.navigate('cases', { method: 'advance', category: 'f2l' })" class="cursor-pointer bg-white rounded-3xl border-2 border-indigo-200 p-6 hover:border-indigo-500 hover:shadow-lg transition-all flex flex-col justify-between">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-200">ADVANCE CFOP</span>
-                  <span class="text-xs font-bold text-slate-500">${advDone}/${advAll.length} Studied</span>
+            <!-- Advance CFOP Card -->
+            <div class="bg-white rounded-3xl border-2 border-indigo-200 p-6 shadow-sm hover:border-indigo-500 hover:shadow-lg transition flex flex-col justify-between space-y-5">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-extrabold uppercase">Pro Speedcubing</span>
+                  <span class="text-xs font-bold text-indigo-600">${advDone} / ${advAll.length} (${advPct}%)</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-slate-900">Advance CFOP</h2>
-                <p class="text-slate-500 text-sm mt-2">SpeedCubeDB-style hub: Advance Cross, 41 Standard F2L (FR/FL/BL/BR), 42 Pro F2L Add-ons, Full 57 OLL, and Full 21 PLL.</p>
-                <div class="mt-4 flex flex-wrap gap-1.5">
-                  <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Cross (6)</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">F2L (41)</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold border border-amber-200">Pro F2L Add-ons (42)</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">OLL (57)</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">PLL (21)</span>
+                <p class="text-sm text-slate-500">Full 41 F2L (FR/FL/BL/BR), 42 Pro F2L Add-ons, Full 57 OLL, Full 21 PLL, Three.js 3D Cube &amp; csTimer.</p>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-indigo-600 rounded-full" style="width:${advPct}%"></div>
                 </div>
               </div>
-              <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-indigo-600 font-bold text-sm">
-                <span>Open Advance CFOP</span><span>&rarr;</span>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button onclick="App.navigate('cases', { method:'advance', category:'cross' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Cross (6)</button>
+                <button onclick="App.navigate('cases', { method:'advance', category:'f2l' })" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">F2L (41)</button>
+                <button onclick="App.navigate('cases', { method:'advance', category:'f2l_addons' })" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-800 transition">F2L Pro (42)</button>
+                <button onclick="App.navigate('cases', { method:'advance', category:'oll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-xs font-bold text-slate-700 transition">Full OLL (57)</button>
+                <button onclick="App.navigate('cases', { method:'advance', category:'pll' })" class="py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-xs font-bold text-slate-700 transition sm:col-span-2">Full PLL (21)</button>
               </div>
             </div>
           </div>
@@ -2203,7 +2895,8 @@
       renderCaseCard(item, isSlotted) {
         const slot = isSlotted ? (this.caseSlots[item.id] || 'FR') : 'FR';
         const studied = Store.isStudied(item.id);
-        const primaryAlg = isSlotted ? MoveUtil.transformForSlot(item.algs[0].alg, slot) : item.algs[0].alg;
+        const slotAlgs = isSlotted ? SlotAlgEngine.getAlgs(item, slot) : item.algs;
+        const primaryAlg = slotAlgs[0].alg;
         const setupMoves = MoveUtil.invertAlgorithm(primaryAlg);
         const slotTabs = [
           { k:'FR', label:'Front Right' },
@@ -2254,13 +2947,13 @@
           </div>` : ''}
 
           <div class="divide-y divide-slate-100">
-            ${item.algs.map((a, idx) => this.renderAlgRow(item, a, idx, slot, isSlotted)).join('')}
+            ${slotAlgs.map((a, idx) => this.renderAlgRow(item, a, idx, slot, isSlotted)).join('')}
           </div>
         </div>`;
       },
 
       renderAlgRow(item, algObj, idx, slot, isSlotted) {
-        const algStr = isSlotted ? MoveUtil.transformForSlot(algObj.alg, slot) : algObj.alg;
+        const algStr = algObj.alg;
         const isExpanded = !!(this.expandedAlg && this.expandedAlg.caseId === item.id && this.expandedAlg.algIdx === idx);
         const stats = MoveUtil.getStats(algStr);
         const exactVid = VideoMap.getExactVideo(item, slot);
@@ -2378,8 +3071,8 @@
         if (!item) return;
         const isSlotted = item.method === 'advance' && (item.category === 'f2l' || item.category === 'f2l_addons');
         const slot = isSlotted ? (this.caseSlots[item.id] || 'FR') : 'FR';
-        const baseAlg = item.algs[this.expandedAlg.algIdx].alg;
-        const algStr = isSlotted ? MoveUtil.transformForSlot(baseAlg, slot) : baseAlg;
+        const slotAlgs = isSlotted ? SlotAlgEngine.getAlgs(item, slot) : item.algs;
+        const algStr = (slotAlgs[this.expandedAlg.algIdx] || slotAlgs[0]).alg;
 
         CubePlayer.mount(el, algStr, item.category, st => {
           const sc = document.getElementById('cube-scrubber');
@@ -2400,7 +3093,7 @@
         const mean = valid.length ? TimerCtrl.formatMs(valid.reduce((a, b) => a + b, 0) / valid.length) : '-';
         const ao5 = TimerCtrl.calcAvg(solves, 5);
         const ao12 = TimerCtrl.calcAvg(solves, 12);
-        const slotAlg = isAdvF2L ? MoveUtil.transformForSlot(c.algs[0].alg, TimerCtrl.currentSlot) : c.algs[0].alg;
+        const slotAlg = isAdvF2L ? SlotAlgEngine.getAlgs(c, TimerCtrl.currentSlot)[0].alg : c.algs[0].alg;
 
         return `
         <div class="animate-fade space-y-4">
@@ -2421,6 +3114,7 @@
                       <div class="flex items-center gap-2">
                         <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${c.name}</h2>
                         ${isAdvF2L ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">Slot: ${TimerCtrl.currentSlot}</span>` : ''}
+                        ${isAdvF2L && TimerCtrl.slotMode === 'HARD' ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold">HARD CHALLENGE</span>` : ''}
                       </div>
                       <div class="text-xs text-slate-500 capitalize">${c.method} CFOP &bull; ${c.group}</div>
                     </div>
@@ -2441,12 +3135,13 @@
                   <div class="flex flex-wrap gap-2">
                     ${[
                       { k:'RANDOM', label:'Scramble Random' },
+                      { k:'HARD', label:'🔥 Scramble Random (Hard)' },
                       { k:'BR', label:'Only BR' },
                       { k:'BL', label:'Only BL' },
                       { k:'FR', label:'Only FR' },
                       { k:'FL', label:'Only FL' }
                     ].map(b => `
-                      <button onclick="TimerCtrl.setSlotMode('${b.k}')" class="px-3 py-2 rounded-xl text-xs font-bold border transition ${TimerCtrl.slotMode === b.k ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}">
+                      <button onclick="TimerCtrl.setSlotMode('${b.k}')" class="px-3 py-2 rounded-xl text-xs font-bold border transition ${TimerCtrl.slotMode === b.k ? (b.k === 'HARD' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-indigo-600 text-white border-indigo-600 shadow-sm') : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}">
                         ${b.label}
                       </button>
                     `).join('')}
@@ -2619,7 +3314,12 @@
               <div class="text-sm sm:text-base font-bold">"${broMsg.text}"</div>
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
+              ${('Notification' in window && Notification.permission !== 'granted') ? `
+              <button onclick="PlanEngine.testNotification()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">🔔 Enable Daily Notifications</button>
+              ` : `
               <button onclick="PlanEngine.testNotification()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Test Notification</button>
+              `}
+              <a href="${PlanEngine.getGoogleCalendarUrl()}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold">Google Calendar</a>
               <button onclick="PlanEngine.downloadICS()" class="px-3.5 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold">iOS / Android (.ics)</button>
             </div>
           </div>
@@ -2672,9 +3372,144 @@
         const secs = fd.getAll('sec');
         if (!secs.length) { this.toast('Please select at least 1 section!', 'slate'); return; }
         PlanEngine.createPlan(this.planFormLevel, secs, fd.get('pace'), fd.get('reminderTime'));
+        PlanEngine.autoRequestNotification();
         this.planWizardOpen = false;
         this.toast('Auto-Next Plan created!', 'emerald');
         this.render();
+      },
+
+      renderScanPage() {
+        const facesOrder = [
+          { k:'U', name:'U (Top)' },
+          { k:'F', name:'F (Front)' },
+          { k:'R', name:'R (Right)' },
+          { k:'B', name:'B (Back)' },
+          { k:'L', name:'L (Left)' },
+          { k:'D', name:'D (Bottom)' }
+        ];
+        const colors = ['U', 'D', 'F', 'B', 'R', 'L'];
+        const activeGrid = ScanEngine.faces[ScanEngine.activeFace] || ScanEngine.initEmptyFace(ScanEngine.activeFace);
+
+        return `
+        <div class="animate-fade space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Cube Scanner <span class="text-sky-600">(Up to 6 Photos)</span></h1>
+              <p class="text-slate-500 text-xs sm:text-sm mt-0.5 font-khmer">ថតរូប ឬ Upload រូបភាពរហូតដល់ ៦ មុខ ដើម្បីឱ្យប្រព័ន្ធស្គាល់ OLL, PLL ឬ F2L Case ដោយស្វ័យប្រវត្តិ!</p>
+            </div>
+            <button onclick="ScanEngine.reset(); App.render()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600">Reset Scanner</button>
+          </div>
+
+          <!-- Mode & Quick Test Samples -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div class="flex flex-wrap gap-1.5">
+              ${['ALL', 'F2L', 'OLL', 'PLL'].map(m => `
+                <button onclick="ScanEngine.mode='${m}'; ScanEngine.matchCases(); App.render()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${ScanEngine.mode === m ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${m === 'ALL' ? 'Auto Detect (All)' : m + ' Mode'}</button>
+              `).join('')}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="text-slate-400 font-bold">Test Sample:</span>
+              <button onclick="ScanEngine.loadSample('oll-33')" class="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 font-bold border border-orange-200 hover:bg-orange-100">OLL 33</button>
+              <button onclick="ScanEngine.loadSample('pll-t')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 hover:bg-emerald-100">T Perm</button>
+              <button onclick="ScanEngine.loadSample('f2l-2', 'FR')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 hover:bg-indigo-100">F2L 2 (FR)</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- LEFT: Camera & Photo Upload -->
+            <div class="lg:col-span-6 space-y-4">
+              <div class="bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 shadow-sm">
+                <div class="relative aspect-square max-h-80 w-full bg-black flex items-center justify-center overflow-hidden">
+                  <video id="scan-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                  <!-- 3x3 Alignment Overlay -->
+                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div class="w-48 h-48 sm:w-56 sm:h-56 border-2 border-sky-400/90 rounded-2xl grid grid-cols-3 grid-rows-3 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
+                      ${Array(9).fill('<div class="border border-sky-400/40"></div>').join('')}
+                    </div>
+                  </div>
+                  <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 text-sky-300 text-[11px] font-bold">
+                    Active Face: ${ScanEngine.activeFace}
+                  </div>
+                </div>
+
+                <div class="p-3.5 bg-slate-900 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-2">
+                    <button onclick="ScanEngine.startCamera()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">📷 Start Camera</button>
+                    <button id="scan-capture-btn" onclick="ScanEngine.captureFromCamera()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Capture ${ScanEngine.activeFace}</button>
+                  </div>
+                  <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold">
+                    <span>📁 Upload 1–6 Photos</span>
+                    <input type="file" accept="image/*" multiple onchange="ScanEngine.handleFileUpload(this.files)" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- 6 Face Thumbnail Slots -->
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                ${facesOrder.map(f => {
+                  const has = !!ScanEngine.faces[f.k];
+                  const active = ScanEngine.activeFace === f.k;
+                  return `
+                  <button onclick="ScanEngine.activeFace='${f.k}'; App.render()" class="p-2 rounded-xl border text-center transition ${active ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-200' : (has ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white')}">
+                    <div class="text-[11px] font-extrabold text-slate-800">${f.k}</div>
+                    <div class="mt-1 w-10 h-10 mx-auto rounded-lg overflow-hidden border border-slate-200 grid grid-cols-3 gap-px bg-slate-900 p-0.5">
+                      ${(ScanEngine.faces[f.k] || Array(9).fill('G')).map(c => `<div style="background:${ScanEngine.COLOR_HEX[c] || '#334155'}"></div>`).join('')}
+                    </div>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- RIGHT: Sticker Calibration Editor & Auto Match Results -->
+            <div class="lg:col-span-6 space-y-4">
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="text-sm font-extrabold text-slate-900">Edit Face ${ScanEngine.activeFace} Stickers</div>
+                  <div class="flex items-center gap-1.5">
+                    ${colors.map(c => `
+                      <button onclick="ScanEngine.selectedColor='${c}'; App.render()" title="${ScanEngine.COLOR_NAMES[c]}" class="w-6 h-6 rounded-full border-2 transition ${ScanEngine.selectedColor === c ? 'border-slate-900 scale-110 shadow' : 'border-slate-300'}" style="background:${ScanEngine.COLOR_HEX[c]}"></button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 max-w-[190px] mx-auto bg-slate-900 p-2 rounded-2xl">
+                  ${activeGrid.map((c, idx) => `
+                    <button onclick="ScanEngine.setSticker('${ScanEngine.activeFace}', ${idx})" class="w-14 h-14 rounded-lg border border-black/20 hover:opacity-90 transition" style="background:${ScanEngine.COLOR_HEX[c] || '#475569'}"></button>
+                  `).join('')}
+                </div>
+                <div class="text-center text-[11px] text-slate-400">Pick a color above, then tap any sticker to calibrate lighting.</div>
+              </div>
+
+              <!-- Auto-Matched Cases -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-base font-extrabold text-slate-900">Auto-Matched Cases (${ScanEngine.matches.length})</h2>
+                  <button onclick="ScanEngine.matchCases(); App.render()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Match Now</button>
+                </div>
+
+                ${ScanEngine.matches.length === 0 ? `
+                  <div class="text-xs text-slate-400 py-6 text-center">Scan/Upload faces or click a <strong>Test Sample</strong> button above to auto-detect the exact case!</div>
+                ` : `
+                  <div class="space-y-2.5">
+                    ${ScanEngine.matches.map(m => `
+                    <div class="p-3 rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-between gap-3 transition">
+                      <div class="flex items-center gap-3">
+                        ${LogoSVG.renderForCase(m.item, m.slot)}
+                        <div>
+                          <div class="flex items-center gap-1.5">
+                            <span class="font-extrabold text-slate-900 text-sm">${m.item.name}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">${m.score}%</span>
+                          </div>
+                          <div class="text-[11px] text-slate-500">${m.reason}</div>
+                        </div>
+                      </div>
+                      <button onclick="App.jumpToCase('${m.item.id}', '${m.slot}')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold shrink-0">Open 3D &rarr;</button>
+                    </div>`).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>`;
       },
 
       renderStatsPage() {
@@ -2775,9 +3610,15 @@
     window.CubePlayer = CubePlayer;
     window.TimerCtrl = TimerCtrl;
     window.PlanEngine = PlanEngine;
+    window.ScanEngine = ScanEngine;
+    window.SlotAlgEngine = SlotAlgEngine;
 
     document.addEventListener('DOMContentLoaded', function() {
       App.render();
+      document.addEventListener('click', function onceNotify() {
+        PlanEngine.autoRequestNotification();
+        document.removeEventListener('click', onceNotify);
+      }, { once: true });
     });
   })();
   </script>
